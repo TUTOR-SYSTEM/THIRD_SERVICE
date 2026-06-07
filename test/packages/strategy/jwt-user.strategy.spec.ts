@@ -1,32 +1,54 @@
 import { ConfigService } from '@nestjs/config';
 import { JwtUserStrategy } from '@packages/strategy';
 
+jest.mock('passport-jwt', () => ({
+  Strategy: class MockJwtStrategy {
+    constructor(_opts: any, _verify: any) {}
+  },
+  ExtractJwt: {
+    fromAuthHeaderAsBearerToken: jest.fn().mockReturnValue(jest.fn()),
+  },
+}));
+
 describe('JwtUserStrategy', () => {
-  let configService: ConfigService;
+  let mockConfigService: {
+    get: jest.Mock;
+  };
 
   beforeEach(() => {
-    configService = {
+    mockConfigService = {
       get: jest.fn(),
-    } as unknown as ConfigService;
+    };
   });
 
-  describe('init constructor and check data from this ...', () => {
-    it('should be create constructor and check data from this ...', () => {
-      jest.spyOn(configService, 'get').mockImplementation((key: string) => {
-        return {
-          JWT_ACCESS_SECRET: 'test-secret',
-        }[key];
-      });
-      const strategy = new JwtUserStrategy(configService);
+  describe('constructor', () => {
+    it('should get jwt secret from config', () => {
+      mockConfigService.get.mockReturnValue('secret');
+
+      new JwtUserStrategy(mockConfigService as unknown);
+
+      expect(mockConfigService.get).toHaveBeenCalledWith('JWT_ACCESS_SECRET');
+    });
+
+    it('should use fallback secret when config is undefined', () => {
+      mockConfigService.get.mockReturnValue(undefined);
+
+      const strategy = new JwtUserStrategy(mockConfigService as unknown as ConfigService);
 
       expect(strategy).toBeDefined();
-      expect((configService.get as jest.Mock).mock.calls?.[0]?.[0] as unknown as string).toBe(
-        'JWT_ACCESS_SECRET',
-      );
     });
   });
-});
 
-describe('init configService and data from this ...', () => {
-  it('should be implemented', () => {});
+  describe('validate', () => {
+    it('should return payload', () => {
+      const strategy = new JwtUserStrategy(mockConfigService as unknown as ConfigService);
+
+      const payload = {
+        sub: '1',
+        email: 'test@gmail.com',
+      };
+
+      expect(strategy.validate(payload)).toEqual(payload);
+    });
+  });
 });
