@@ -21,7 +21,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production \
-    PORT=4002 \
+    PORT=4003 \
     THIRD_QUEUE=third_queue
 
 COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
@@ -34,5 +34,5 @@ ENV GIT_COMMIT=${GIT_COMMIT}
 LABEL org.opencontainers.image.revision=${GIT_COMMIT}
 
 USER node
-EXPOSE 4002
+EXPOSE 4003
 CMD ["node", "dist/main"]

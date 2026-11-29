@@ -1,4 +1,4 @@
-import { connect } from 'amqplib';
+import { connect, Options } from 'amqplib';
 
 /**
  * Dead-letter topology for the third-service work queue (report F-14).
@@ -38,7 +38,7 @@ export function deadLetterPolicyCommand(queue: string): string {
 
 /** Declares the DLX, the DLQ and the binding. Idempotent: safe on every boot. */
 export async function assertDeadLetterTopology(
-  url: string,
+  url: string | Options.Connect,
   queue: string,
 ): Promise<DeadLetterNames> {
   const names = deadLetterNames(queue);
