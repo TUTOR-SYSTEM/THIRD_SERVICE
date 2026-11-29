@@ -2,6 +2,7 @@ import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } fr
 import { RmqContext } from '@nestjs/microservices';
 import { Observable, type Subscription } from 'rxjs';
 import { randomUUID } from 'node:crypto';
+import { describeError } from '../helpers/describe-error.helper';
 import {
   CORRELATION_ID_HEADER,
   PARENT_TRACE_ID_HEADER,
@@ -54,7 +55,9 @@ export class TraceContextInterceptor implements NestInterceptor {
     const traceId = randomUUID();
 
     const startTime = Date.now();
-    const trace = `correlationId=${correlationId} traceId=${traceId} from=${callerService ?? 'unknown'}`;
+    const trace = `correlationId=${correlationId} traceId=${traceId}${
+      parentTraceId ? ` parentTraceId=${parentTraceId}` : ''
+    } from=${callerService ?? 'unknown'}`;
     this.logger.log(`[RPC] ${pattern} <- ${trace}`);
 
     return new Observable((subscriber) => {
@@ -67,7 +70,7 @@ export class TraceContextInterceptor implements NestInterceptor {
               subscriber.next(value);
             },
             error: (err: unknown) => {
-              this.logger.error(`[RPC ERROR] ${pattern} ${trace} - ${(err as Error)?.message}`);
+              this.logger.error(`[RPC ERROR] ${pattern} ${trace} - ${describeError(err)}`);
               subscriber.error(err);
             },
             complete: () => {

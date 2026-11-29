@@ -1,4 +1,12 @@
-import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  ExceptionFilter,
+  Catch,
+  ArgumentsHost,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
+import { formatErrorLog } from '../helpers/describe-error.helper';
 import { Response } from 'express';
 import { DEFAULT_LANGUAGE, type RequestWithLanguage } from '@packages/guards/language.guard';
 import { ERROR_TRANSLATIONS, translateMessage } from '../../data/i18n';
@@ -6,6 +14,8 @@ import { getRequestContext } from '@packages/context/request-context';
 
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
+
   catch(exception: HttpException, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
 
@@ -15,6 +25,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     // handle status code
     const status = exception.getStatus?.() || HttpStatus.INTERNAL_SERVER_ERROR;
+
+    if (status >= 500) {
+      this.logger.error(
+        formatErrorLog(`[HTTP ${status}] ${request.method} ${request.url}`, exception),
+        exception.stack,
+      );
+    }
 
     // handle response from exception
     const exceptionResponse = exception.getResponse?.() ?? null;

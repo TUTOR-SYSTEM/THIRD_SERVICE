@@ -6,7 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { sanitizeLogMessage } from '../helpers/sanitize-log.helper';
+import { formatErrorLog } from '../helpers/describe-error.helper';
 import { throwError } from 'rxjs';
 
 const SERVICE_NAME = 'third-service';
@@ -52,6 +52,9 @@ export class RpcExceptionFilter implements ExceptionFilter {
           ? ((response as { serviceName?: string }).serviceName ?? SERVICE_NAME)
           : SERVICE_NAME;
 
+      if (status >= 500) {
+        this.logger.error(formatErrorLog('[RPC ERROR]', exception), exception.stack);
+      }
       return throwError(
         () => ({ statusCode: status, message, errors, serviceName }) satisfies RpcErrorPayload,
       );
@@ -59,7 +62,7 @@ export class RpcExceptionFilter implements ExceptionFilter {
 
     // Never relay raw error text (may contain SQL / params) — log server-side only.
     this.logger.error(
-      exception instanceof Error ? sanitizeLogMessage(exception.message) : String(exception),
+      formatErrorLog('[RPC ERROR]', exception),
       exception instanceof Error ? exception.stack : undefined,
     );
     const message = 'Internal server error';
