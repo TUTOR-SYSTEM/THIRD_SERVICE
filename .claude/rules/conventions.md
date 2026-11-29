@@ -32,6 +32,7 @@ or different in third-service.
   in `main.ts`; when you remove one, remove its tag too. The title is `Third Service API`.
   Only non-production builds expose Swagger (`NODE_ENV !== 'production'`).
 - **Request logging removed (2026-11-28)**: the request-log pipeline (`log` feature, `request_logs` writes, `log-sink`, `LoggerInterceptor`) was deleted. Do not add request logging back. The `request_logs` table still exists in the schema and is unused.
+- **Error logging (2026-11-29)**: log thrown errors through `describeError`/`formatErrorLog`/`traceTag` (`@packages/helpers/describe-error.helper`), never bare `error.message` — it is empty for `AggregateError` (refused DB connection) and drops `code`/`cause`/nested `errors[]`. `ErrorInterceptor`, `RpcExceptionFilter`, `TraceContextInterceptor` and `HttpExceptionFilter` (5xx) log with `correlationId`/`traceId`/`parentTraceId`; DB connect logs `host:port/db` only (no credentials). Client responses stay generic.
 - **Redis**: `RedisService` rejects an empty key, a non-string value, and a `ttlSeconds` that isn't a
   positive number (400) — a bad TTL must never create a key that never expires. Commands time out
   after 5s; `TokenBucketGuard` fails open (and keys by route pattern) when Redis is down.
