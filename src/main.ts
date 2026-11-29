@@ -8,7 +8,7 @@ import { getJwtTokensConfig } from '@packages/configs/jwt-sign.config';
 import { resolveCorsOrigins, resolveTrustProxy } from '@packages/helpers';
 import { Logger } from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
-import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { MicroserviceOptions, RmqOptions, Transport } from '@nestjs/microservices';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { ResponseInterceptor } from '@packages/interceptor/response.interceptor';
@@ -17,7 +17,7 @@ import { HttpExceptionFilter, RpcExceptionFilter } from '@packages/filters';
 import { RmqAckInterceptor, TraceContextInterceptor } from '@packages/interceptor';
 import { RpcIdentityInterceptor } from '@packages/interceptor/rpc-identity.interceptor';
 import { RpcSignatureInterceptor } from '@packages/interceptor/rpc-signature.interceptor';
-import { resolveRabbitMqUrl } from '@packages/helpers/rmq-url.helper';
+import { resolveRabbitMqConnection } from '@packages/helpers/rmq-url.helper';
 import {
   assertDeadLetterTopology,
   deadLetterPolicyCommand,
@@ -29,6 +29,14 @@ async function bootstrap() {
   if (!rpcActorSecret) {
     throw new Error('RPC_ACTOR_SECRET must be set (shared with gateway and tutor)');
   }
+  // Broker settings come from RABBITMQ_USER/PASSWORD/PORT/HOST/VHOST in .env (RABBITMQ_URL only as fallback).
+  const rabbitMq = resolveRabbitMqConnection();
+  if (!rabbitMq) {
+    throw new Error(
+      'RabbitMQ is not configured: set RABBITMQ_USER, RABBITMQ_PASSWORD and RABBITMQ_PORT',
+    );
+  }
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn', 'log', 'debug', 'verbose'],
   });
@@ -61,7 +69,7 @@ async function bootstrap() {
   // Dead-letter exchange and DLQ for rejected messages (report F-14). Declared before the listener
   // starts; the policy that routes `third_queue` to it is set once on the broker (see helper).
   const workQueue = process.env.THIRD_QUEUE ?? 'third_queue';
-  const dlq = await assertDeadLetterTopology(rabbitMqUrl, workQueue);
+  const dlq = await assertDeadLetterTopology(rabbitMq, workQueue);
   Logger.log(
     `DLQ ready: ${dlq.queue} (exchange ${dlq.exchange}). Policy needed on the broker: ${deadLetterPolicyCommand(workQueue)}`,
     'Bootstrap',
@@ -71,7 +79,7 @@ async function bootstrap() {
     {
       transport: Transport.RMQ,
       options: {
-        urls: [rabbitMqUrl],
+        urls: [rabbitMq] as NonNullable<RmqOptions['options']>['urls'],
         queue: process.env.THIRD_QUEUE ?? 'third_queue',
         queueOptions: { durable: true },
         // Manual ack (see RmqAckInterceptor): messages stay unacked until the handler finishes,
