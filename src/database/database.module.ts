@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
 import * as schema from './schema';
-import { validateRequiredEnvs } from '@packages/helpers';
+import { describeError, validateRequiredEnvs } from '@packages/helpers';
 
 // esModuleInterop wraps the schema in a null-prototype `default` namespace that drizzle's is() chokes on.
 const tables = Object.fromEntries(
@@ -50,6 +50,16 @@ export const DATABASE_ENVS = [
             return url.toString();
           })();
 
+        // host:port/db only — never the credentials
+        const target = (() => {
+          try {
+            const u = new URL(connectionString);
+            return `${u.hostname}:${u.port || '5432'}${u.pathname}`;
+          } catch {
+            return 'invalid connection string';
+          }
+        })();
+
         const client = postgres(connectionString);
 
         const MAX_RETRIES = 3;
@@ -62,18 +72,21 @@ export const DATABASE_ENVS = [
             return drizzle(client, { schema: tables });
           } catch (error) {
             logger.warn(
-              `PostgreSQL connection attempt ${attempt}/${MAX_RETRIES} failed: ${
-                (error as Error).message
-              }`,
+              `PostgreSQL connection attempt ${attempt}/${MAX_RETRIES} failed (${target}): ${describeError(error)}`,
             );
 
             if (attempt === MAX_RETRIES) {
-              logger.error('❌ PostgreSQL connect failed.');
+              logger.error(
+                `❌ PostgreSQL connect failed after ${MAX_RETRIES} attempts (${target}): ${describeError(error)}`,
+                (error as Error)?.stack,
+              );
               // Release the pool too; nothing else holds this client.
               void Promise.resolve()
                 .then(() => client.end({ timeout: 1 }))
                 .catch(() => undefined);
-              throw new Error('PostgreSQL connect failed');
+              throw new Error(`PostgreSQL connect failed (${target}): ${describeError(error)}`, {
+                cause: error,
+              });
             }
 
             await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
