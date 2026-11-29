@@ -9,7 +9,7 @@ import {
   Logger,
   NestInterceptor,
 } from '@nestjs/common';
-import { sanitizeLogMessage } from '../helpers/sanitize-log.helper';
+import { formatErrorLog } from '../helpers/describe-error.helper';
 import { catchError, Observable, throwError } from 'rxjs';
 
 @Injectable()
@@ -73,13 +73,10 @@ export class ErrorInterceptor implements NestInterceptor {
           return throwError(() => mapped);
         }
 
-        const isError = error instanceof Error;
-        const originalMessage = isError
-          ? sanitizeLogMessage(error.message)
-          : 'Internal server error';
-        const originalStack = isError ? error.stack : undefined;
+        const originalStack = error instanceof Error ? error.stack : undefined;
+        const where = `${context.getClass().name}.${context.getHandler().name}`;
 
-        this.logger.error(originalMessage, originalStack);
+        this.logger.error(formatErrorLog(`[HTTP ERROR] ${where}`, error), originalStack);
 
         const clientMessage = this.resolveClientMessage(error);
         const exception = new InternalServerErrorException(clientMessage);
