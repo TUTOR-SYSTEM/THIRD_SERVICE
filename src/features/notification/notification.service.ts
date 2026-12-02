@@ -19,6 +19,13 @@ import { checkUuidValid } from '@packages/helpers';
 
 export type NotificationActor = { userId: string; role?: string };
 
+/**
+ * Role sent by user-service / tutor-service when they create a notification themselves, after they
+ * checked the action against their own data (class ownership, enrolment). Same permissions as ADMIN.
+ * Only internal services send it: the gateway forwards the JWT role, which is never SYSTEM.
+ */
+export const SYSTEM_ROLE = 'SYSTEM';
+
 /** Notification types each non-admin role may create. ADMIN may create all; others none. */
 const CREATABLE_TYPES_BY_ROLE: Record<string, readonly string[]> = {
   TUTOR: ['TUTOR', 'STUDENT'],
@@ -50,7 +57,8 @@ export class NotificationService {
   async createNotificationService(dto: CreateNotificationDto, role?: string) {
     if (role === 'STUDENT') return this.createStudentToTutorNotification(dto);
 
-    if (role !== 'ADMIN' && !CREATABLE_TYPES_BY_ROLE[role ?? '']?.includes(dto.type)) {
+    const trusted = role === 'ADMIN' || role === SYSTEM_ROLE;
+    if (!trusted && !CREATABLE_TYPES_BY_ROLE[role ?? '']?.includes(dto.type)) {
       throw new ForbiddenException(ERROR_MESSAGES.PERMISSION_DENIED);
     }
 
@@ -66,7 +74,7 @@ export class NotificationService {
       throw new BadRequestException(ERROR_MESSAGES.STUDENT_ID_NOT_VALID);
     }
 
-    if (role !== 'ADMIN') {
+    if (!trusted) {
       await this.assertTutorCanNotify(dto);
     }
 
