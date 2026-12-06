@@ -17,6 +17,10 @@ const SENSITIVE_KEYS = [
   'reset-password-otp-attempts:u1:c1',
   'refresh:u1',
   'refresh-token:u1',
+  // Throttling counters (report F-23): resetting them via HTTP would bypass rate limiting.
+  'ratelimit:u1:GET:/notification/getAll',
+  'upload-rate:u1:123',
+  'mail-rate:otp:deadbeef',
 ];
 
 describe('F-01 RedisController HTTP hardening', () => {

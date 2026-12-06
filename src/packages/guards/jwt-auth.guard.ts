@@ -41,15 +41,13 @@ export type JwtGuardUser = {
 
 type RequestWithUser = Request & { user?: JwtGuardUser };
 
-function bearerToken(authorization: string | undefined): string | undefined {
+export function bearerToken(authorization: string | undefined): string | undefined {
   if (!authorization || typeof authorization !== 'string') {
     return undefined;
   }
-  const [scheme, value] = authorization.split(' ');
-  if (scheme !== 'Bearer' || !value) {
-    return undefined;
-  }
-  return value;
+  // RFC 7235: the auth scheme is case-insensitive and whitespace between scheme and token is free.
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization.trim());
+  return match?.[1];
 }
 
 const JWT_ROLES: readonly JwtUserRole[] = ['STUDENT', 'ADMIN', 'TUTOR', 'PARENT'];

@@ -404,44 +404,51 @@ export const messages = pgTable(
 );
 
 // ─── THIRD_SERVICE: notifications, request_logs ─────────────────────
-export const notifications = pgTable('notifications', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id').references(() => users.id, {
-    onDelete: 'cascade',
-  }),
-  senderId: uuid('sender_id').references(() => users.id, {
-    onDelete: 'set null',
-  }),
-  classId: uuid('class_id').references(() => classes.id, {
-    onDelete: 'cascade',
-  }),
-  studentId: uuid('student_id').references(() => users.id, {
-    onDelete: 'cascade',
-  }),
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').references(() => users.id, {
+      onDelete: 'cascade',
+    }),
+    senderId: uuid('sender_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    classId: uuid('class_id').references(() => classes.id, {
+      onDelete: 'cascade',
+    }),
+    studentId: uuid('student_id').references(() => users.id, {
+      onDelete: 'cascade',
+    }),
 
-  type: notificationTypeEnum('type').notNull(),
+    type: notificationTypeEnum('type').notNull(),
 
-  title: varchar('title', { length: 255 }).notNull(),
-  content: text('content').notNull(),
-  subContent: varchar('sub_content', {
-    length: 255,
-  }),
-  redirectUrl: varchar('redirect_url', {
-    length: 500,
-  }),
-  actionLabel: varchar('action_label', {
-    length: 100,
-  }).default('Xem chi tiết'),
+    title: varchar('title', { length: 255 }).notNull(),
+    content: text('content').notNull(),
+    subContent: varchar('sub_content', {
+      length: 255,
+    }),
+    redirectUrl: varchar('redirect_url', {
+      length: 500,
+    }),
+    actionLabel: varchar('action_label', {
+      length: 100,
+    }).default('Xem chi tiết'),
 
-  actionType: notificationActionEnum('action_type'),
-  isRead: boolean('is_read').default(false).notNull(),
-  readAt: timestamp('read_at'),
-  metadata: jsonb('metadata'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at')
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
+    actionType: notificationActionEnum('action_type'),
+    isRead: boolean('is_read').default(false).notNull(),
+    readAt: timestamp('read_at'),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index('notifications_user_id_created_at_idx').on(table.userId, table.createdAt),
+    index('notifications_sender_id_idx').on(table.senderId),
+  ],
+);
 
 // Centralized log of every HTTP request (gateway) and RPC hop (user/tutor-service/
 // third-service), written fire-and-forget by each service's LoggerInterceptor /
