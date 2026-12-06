@@ -24,10 +24,23 @@ describe('requiresRpcSignature policy', () => {
     ['redis.get', { key: 'refresh:u1:abc' }],
     ['redis.incr', { key: 'login-fail:deadbeef', windowSeconds: 900 }],
     ['redis.del', { keys: ['cache:x', 'verify-email:jti'] }],
+    ['redis.del', { keys: ['ratelimit:u1:POST:/upload'] }],
+    ['redis.set', { key: 'upload-rate:u1:123456', value: '9', ttlSeconds: 120 }],
+    ['redis.del', { keys: ['mail-rate:otp:' + 'a'.repeat(64)] }],
+    ['redis.get', { key: 'ratelimit:u1:GET:/notification/getAll' }],
     ['redis.delByPrefix', { prefix: 'session:3f2504e0-4f89-41d3-9a0c-0305e82c3301:' }],
     ['redis.get', { key: 'Login-Fail:abc' }],
   ])('%s with a sensitive key requires a signature', (pattern, data) => {
     expect(requiresRpcSignature(pattern, data)).toBe(true);
+  });
+
+  it('protects throttling counters from unsigned deletes/writes (report F-23)', () => {
+    expect(requiresRpcSignature('redis.del', { keys: ['ratelimit:a'] })).toBe(true);
+    expect(requiresRpcSignature('redis.del', { keys: ['upload-rate:a'] })).toBe(true);
+    expect(requiresRpcSignature('redis.del', { keys: ['mail-rate:a'] })).toBe(true);
+    expect(requiresRpcSignature('redis.set', { key: 'ratelimit:a', value: '1' })).toBe(true);
+    expect(requiresRpcSignature('redis.set', { key: 'upload-rate:a', value: '1' })).toBe(true);
+    expect(requiresRpcSignature('redis.set', { key: 'mail-rate:a', value: '1' })).toBe(true);
   });
 
   it('lets the gateway read session keys unsigned (get / exists / ttl)', () => {
@@ -96,6 +109,15 @@ describe('RpcSignatureInterceptor', () => {
       'handled',
     );
     await expect(run(interceptor, 'redis.get', { key: 'cache:x' })).resolves.toBe('handled');
+  });
+
+  it('refuses an unsigned redis.del on a throttling counter (report F-23)', async () => {
+    const data = { keys: ['ratelimit:u1:GET:/notification/getAll'] };
+    await expect(run(interceptor, 'redis.del', { ...data })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    const signed = signRpcMessage(data, 'redis.del', SECRET);
+    await expect(run(interceptor, 'redis.del', signed)).resolves.toBe('handled');
   });
 
   it('fails closed when the secret is empty', async () => {

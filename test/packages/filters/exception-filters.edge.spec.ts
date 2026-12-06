@@ -14,14 +14,21 @@ const makeHost = (request: Record<string, unknown> = { url: '/x' }) => {
 /** The RPC filter returns an observable that errors with the payload; capture that payload. */
 const rpcPayload = (exception: unknown): Promise<Record<string, unknown>> =>
   new Promise((resolve) => {
-    (new RpcExceptionFilter().catch(exception, {} as ArgumentsHost) as Observable<never>).subscribe({
-      error: (payload: Record<string, unknown>) => resolve(payload),
-    });
+    (new RpcExceptionFilter().catch(exception, {} as ArgumentsHost) as Observable<never>).subscribe(
+      {
+        error: (payload: Record<string, unknown>) => resolve(payload),
+      },
+    );
   });
 
 describe('HttpExceptionFilter — no response body', () => {
   it('uses the exception message when getResponse() returns null', () => {
-    const exception = { getStatus: () => 500, getResponse: () => null, message: 'kaboom', stack: 's' };
+    const exception = {
+      getStatus: () => 500,
+      getResponse: () => null,
+      message: 'kaboom',
+      stack: 's',
+    };
     const { host, response } = makeHost();
     new HttpExceptionFilter().catch(exception as unknown as HttpException, host);
     expect(response.json.mock.calls[0][0].message).toBe('kaboom');
@@ -35,7 +42,9 @@ describe('RpcExceptionFilter — response shapes', () => {
   });
 
   it('keeps the serviceName of a relayed downstream error', async () => {
-    const payload = await rpcPayload(new BadRequestException({ message: 'bad', serviceName: 'user' }));
+    const payload = await rpcPayload(
+      new BadRequestException({ message: 'bad', serviceName: 'user' }),
+    );
     expect(payload).toMatchObject({ serviceName: 'user' });
   });
 
@@ -46,7 +55,11 @@ describe('RpcExceptionFilter — response shapes', () => {
 
   it('hides the Error message behind a generic one for a non-HTTP error', async () => {
     const payload = await rpcPayload(new Error('oops'));
-    expect(payload).toMatchObject({ statusCode: 500, message: 'Internal server error', serviceName: 'third-service' });
+    expect(payload).toMatchObject({
+      statusCode: 500,
+      message: 'Internal server error',
+      serviceName: 'third-service',
+    });
   });
 
   it('answers 500 with a generic message for a thrown non-Error value', async () => {

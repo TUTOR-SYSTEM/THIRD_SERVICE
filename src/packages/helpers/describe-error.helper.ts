@@ -3,14 +3,25 @@ import { sanitizeLogMessage } from './sanitize-log.helper';
 
 const MAX_DEPTH = 3;
 
+function primitive(value: unknown): string | undefined {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  if (typeof value === 'symbol') return value.toString();
+  return undefined;
+}
+
 /**
  * One-line, secret-safe description of any thrown value. Unlike `error.message` it also covers
  * errors whose message is empty (e.g. `AggregateError` from a refused connection on both IPv4/IPv6),
- * and includes name, code, syscall, address:port, nested `errors[]` and `cause`.
+ * and includes name, code, syscall, address:port, nested `errors[]` and `cause`. Postgres `detail`
+ * is intentionally omitted because it can contain row values (F-37).
  */
 export function describeError(error: unknown, depth = 0): string {
-  if (error === null || error === undefined) return String(error);
-  if (typeof error !== 'object') return String(error);
+  if (error === null) return 'null';
+  if (error === undefined) return 'undefined';
+  if (typeof error !== 'object') return primitive(error) ?? typeof error;
 
   const e = error as Record<string, unknown>;
   const parts: string[] = [];
@@ -19,12 +30,16 @@ export function describeError(error: unknown, depth = 0): string {
   parts.push(message ? `${name}: ${message}` : name);
 
   for (const key of ['code', 'errno', 'syscall', 'severity', 'routine'] as const) {
-    if (e[key] !== undefined && e[key] !== '') parts.push(`${key}=${String(e[key])}`);
+    const value = primitive(e[key]);
+    if (value !== undefined && value !== '') parts.push(`${key}=${value}`);
   }
-  if (e.address !== undefined) {
-    parts.push(`target=${String(e.address)}${e.port !== undefined ? `:${String(e.port)}` : ''}`);
+  const address = primitive(e.address);
+  if (address !== undefined) {
+    const port = primitive(e.port);
+    parts.push(`target=${address}${port !== undefined ? `:${port}` : ''}`);
   }
-  if (typeof e.detail === 'string') parts.push(`detail=${e.detail}`);
+  // Deliberately no `detail`: Postgres puts row values there (e.g. the duplicated email), so it is
+  // PII/secret material. `constraint` and `code` are enough to identify the violation (F-37).
   if (typeof e.constraint_name === 'string') parts.push(`constraint=${e.constraint_name}`);
 
   if (depth < MAX_DEPTH) {

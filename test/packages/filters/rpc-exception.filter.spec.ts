@@ -25,9 +25,7 @@ describe('RpcExceptionFilter', () => {
 
   it('keeps an array of validation messages and field errors', async () => {
     const errors = [{ path: ['x'], message: 'bad' }];
-    const payload = await toPayload(
-      new BadRequestException({ message: ['x is bad'], errors }),
-    );
+    const payload = await toPayload(new BadRequestException({ message: ['x is bad'], errors }));
 
     expect(payload.message).toEqual(['x is bad']);
     expect(payload.errors).toEqual(errors);

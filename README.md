@@ -1,16 +1,19 @@
-# Backends API
+# third-service API
 
-Financial management backend API built with **NestJS 11**, **Drizzle ORM** (PostgreSQL), **Redis**, and **JWT authentication**.
+Infra/utility service for the tutoring platform: transactional email (SMTP), in-app notifications
+(PostgreSQL), file uploads (Cloudflare R2), and the shared `redis.*` RPC surface. Built with
+**NestJS 11**, **Drizzle ORM**, **Redis**, **RabbitMQ**, and **JWT verification**.
 
 ## Quick Start
 
 ```bash
-# 1. Start infrastructure (Postgres on :5433, Redis on :6380)
-bun run compose:up
+# 1. Start infrastructure (Postgres :5432, Redis :6380, RabbitMQ :5672)
+cd ../gateway && docker compose -f docker-compose.infra.yml --env-file docker.env up -d
+cd ../third
 
 # 2. Copy env and edit secrets
 cp .env.example .env
-# Required: JWT_ACCESS_SECRET, JWT_REFRESH_SECRET (UUID v4)
+# Required: JWT_ACCESS_SECRET, RPC_ACTOR_SECRET (>=32 chars), SMTP_*, MAIL_FROM, R2_*
 
 # 3. Install dependencies
 npm install
@@ -18,7 +21,7 @@ npm install
 # 4. Apply database migrations
 bun run db:migrate
 
-# 5. Start dev server (--watch, port :8888)
+# 5. Start dev server (--watch, port :4003)
 bun run start:dev
 ```
 
@@ -26,47 +29,39 @@ bun run start:dev
 
 ```
 src/
-├── main.ts                          # Entry point, Swagger setup
-├── app.module.ts                    # Root module (global guard, all feature imports)
-├── app.controller.ts                # Health check
-├── app.service.ts
+├── main.ts                          # Bootstrap: CORS, guards, RMQ listener, Swagger, listen
+├── app.module.ts                    # Root module (global guards, feature imports)
+├── app.controller.ts                # Health check + health.redis RPC
 ├── database/
-│   ├── database.module.ts           # @Global Drizzle provider
-│   └── schema.ts                    # Drizzle schema (all tables, enums)
-├── features/                        # Feature modules
-│   ├── auth/                        # Register, login, OAuth, password reset
-│   ├── user/                        # User CRUD, detail, admin operations
-│   ├── category/                    # Transaction categories
-│   ├── wallet/                      # Wallets with balance
-│   ├── transaction/                 # Transactions (atomic balance updates)
-│   ├── report/                      # Aggregated reports
-│   ├── redis/                       # Redis key-value access
-│   └── email/                       # Mailer module (Nodemailer)
-├── packages/                        # Shared utilities
-│   ├── entities/                    # Zod schemas + DTO types per domain
-│   │   ├── auth/
-│   │   ├── user/
-│   │   ├── category/
-│   │   ├── wallet/
-│   │   ├── transactions/
-│   │   └── report/
-│   ├── decorators/                  # @Public(), @CurrentUser(), @ApiResponse()
-│   ├── guards/                      # JwtAuthGuard, AdminRoleGuard
-│   ├── interceptors/                # Response/Error/Logger interceptors
-│   ├── filters/                     # HttpExceptionFilter
+│   ├── database.module.ts           # @Global Drizzle provider (DRIZZLE token)
+│   └── schema.ts                    # Drizzle mirror of the DB schema (queries only)
+├── features/
+│   ├── email/                       # Nodemailer SMTP + email.* RPC (HTML templates)
+│   ├── notification/                # Full 4-layer feature: controller → service → repository
+│   ├── uploads/                     # Cloudflare R2 (S3 API) + Sharp, upload.* RPC
+│   └── redis/                       # RedisService + redis.* RPC (signed sensitive keys)
+├── packages/
+│   ├── entities/notification/       # The only Zod schema/DTO domain left in this repo
+│   ├── configs/                     # JWT secrets/TTL resolution
+│   ├── context/                     # AsyncLocalStorage request context
+│   ├── decorators/                  # @Public, @CurrentUser, @Roles, @ApiResponse
+│   ├── filters/                     # HttpExceptionFilter, RpcExceptionFilter
+│   ├── guards/                      # JwtAuthGuard, RolesGuard, AdminRoleGuard, Language, TokenBucket
+│   ├── helpers/                     # RPC signature/identity, DLQ, Redis policy, CORS, errors
+│   ├── interceptor/                 # Response, Error, RMQ ack, RPC identity/signature, trace
+│   ├── interfaces/                  # SendMailOptions, ApiResponseInterface
 │   ├── pipes/                       # ZodValidationPipe
-│   ├── strategy/                    # JWT + Google OAuth strategies
-│   ├── helpers/                     # Hashing, JWT signing, query helpers
-│   └── interfaces/                  # TypeScript interfaces
+│   └── types/                       # Local amqplib typings
 └── data/
-    └── constants/                   # Error/success messages
+    ├── constants/                   # Error/success codes
+    └── i18n/                        # vi/en translations
 ```
 
 ## Available Commands
 
 | Command | Description |
 |---|---|
-| `npm run start:dev` | Dev server on :8888 with watch |
+| `npm run start:dev` | Dev server on :4003 with watch |
 | `npm run build` | Production build |
 | `npm run start:prod` | Run production build |
 | `npm run lint` | ESLint with --fix |
@@ -76,10 +71,8 @@ src/
 | `npm test` | Jest unit tests |
 | `npm run test:cov` | Jest with coverage |
 | `npm run test:e2e` | Jest e2e tests |
-| `bun run db:generate` | Generate Drizzle migration |
-| `bun run db:migrate` | Apply pending migrations |
-| `bun run db:push` | Push schema directly (dev) |
-| `bun run compose:up` | Docker Compose up (Postgres + Redis) |
+| `bun run db:migrate` | Apply pending migrations (delegates to Prisma in `../tutor`) |
+| `bun run compose:up` | Docker Compose up (third service; infra chạy từ gateway/docker-compose.infra.yml) |
 | `bun run compose:down` | Docker Compose down |
 
 > **Note**: Tests use **Jest** (`bun run test`) for unit tests and **Jest** for e2e. Bun test is not used.
@@ -88,8 +81,8 @@ src/
 
 Once the server is running, visit:
 
-- **Swagger UI**: [http://localhost:8888/api-docs](http://localhost:8888/api-docs)
-- **OpenAPI JSON**: [http://localhost:8888/api-docs-json](http://localhost:8888/api-docs-json)
+- **Swagger UI**: [http://localhost:4003/api-docs](http://localhost:4003/api-docs)
+- **OpenAPI JSON**: [http://localhost:4003/api-docs-json](http://localhost:4003/api-docs-json)
 
 ### Authentication
 
@@ -100,12 +93,9 @@ Authorization: Bearer <access_token>
 ```
 
 **Public endpoints** (no auth required):
-- `POST /auth/login`
-- `POST /auth/login/user-code`
-- `POST /auth/refresh`
-- `POST /auth/forgot-password`
-- `GET /auth/google`
-- `GET /auth/google/callback`
+- `GET /` — health check
+
+Everything else requires a valid **access** JWT (this service only verifies; tokens are issued by `user`). `GET /email/test` and all `/redis/*` routes additionally require the `ADMIN` role.
 
 ### Standard Response Format
 
@@ -117,7 +107,7 @@ Authorization: Bearer <access_token>
   "data": { ... },
   "timestamp": "2026-06-25T00:00:00.000Z",
   "method": "GET",
-  "path": "/wallets"
+  "path": "/notification/getAll"
 }
 ```
 
@@ -128,7 +118,7 @@ Authorization: Bearer <access_token>
   "statusCode": 422,
   "message": "Validation failed",
   "errors": [{ "field": "email", "message": "Invalid email", "code": "invalid_string" }],
-  "path": "/auth/login",
+  "path": "/notification/create",
   "trace": "...",
   "timestamp": "2026-06-25T00:00:00.000Z"
 }
@@ -136,103 +126,79 @@ Authorization: Bearer <access_token>
 
 ## API Endpoints
 
-### Auth (`/auth`)
+> Third-service exposes only its internal/operational HTTP routes; the platform's public API lives
+> in the gateway. `/email/test` and every `/redis/*` route are **ADMIN only**.
 
+### Health
 | Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| POST | `/auth/register` | Bearer | Register new user |
-| POST | `/auth/login` | Public | Login with email/password |
-| POST | `/auth/login/user-code` | Public | Login with user code |
-| POST | `/auth/refresh` | Public | Refresh tokens |
-| POST | `/auth/forgot-password` | Public | Request password reset |
-| POST | `/auth/reset-password` | Bearer | Reset password |
-| GET | `/auth/google` | Public | Google OAuth redirect |
-| GET | `/auth/google/callback` | Public | Google OAuth callback |
+|---|---|---|---|
+| GET | `/` | Public | Health check |
 
-### Users (`/users`)
-
+### Email
 | Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/users` | Bearer | List users (paginated) |
-| GET | `/users/detail-user` | Bearer | Get current user detail |
-| GET | `/users/get-by-field` | Bearer | Lookup user by field/value |
-| POST | `/users` | Bearer | Create user (admin) |
-| PUT | `/users` | Bearer | Update current user |
-| PUT | `/users/:id` | Admin | Update any user |
-| PUT | `/users/:id/status` | Admin | Toggle user status |
-| DELETE | `/users/:id` | Admin | Delete user |
+|---|---|---|---|
+| GET | `/email/test` | ADMIN | Send a test mail to `TEST_EMAIL_RECIPIENT` |
 
-### Categories (`/categories`)
+### Notifications (`/notification`)
+| Method | Path | Description |
+|---|---|---|
+| POST | `/notification/create` | Create (ADMIN/SYSTEM/TUTOR/STUDENT rules; senderId taken from JWT) |
+| GET | `/notification/getAll` | Current user's notifications (page, limit, search, type, isRead) |
+| GET | `/notification/getById/:id` | Recipient-only detail |
+| PATCH | `/notification/markAsRead/:id` | Recipient-only |
+| PATCH | `/notification/markAllAsRead` | Current user |
+| DELETE | `/notification/delete/:id` | Recipient-only |
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/categories` | Bearer | List categories |
-| GET | `/categories/:id` | Bearer | Get category by ID |
-| POST | `/categories` | Bearer | Create category |
-| PUT | `/categories/:id` | Bearer | Update category |
-| DELETE | `/categories/:id` | Bearer | Delete category |
+### Uploads (`/upload`)
+| Method | Path | Description |
+|---|---|---|
+| POST | `/upload/upload` | Single file (JWT; ADMIN/TUTOR/STUDENT; 10MB, per-user quota) |
+| POST | `/upload/uploadMultiple` | Up to 5 files |
+| GET | `/upload/download?key=` | Owner/ADMIN stream (documents `attachment`, `nosniff`) |
+| DELETE | `/upload/delete/:key` | Owner/ADMIN |
 
-### Wallets (`/wallets`)
+### Redis (`/redis`, ADMIN only)
+| Method | Path | Description |
+|---|---|---|
+| GET | `/redis/get` / `/redis/exists` / `/redis/ttl` | Read a non-sensitive key |
+| POST | `/redis/set` / `/redis/getdel` / `/redis/incr` | Write/counter (TTL cap 30 days) |
+| DELETE | `/redis/del` / `/redis/delByPrefix` | Delete keys (sensitive families return 403) |
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/wallets` | Bearer | List wallets |
-| POST | `/wallets` | Bearer | Create wallet |
-| PUT | `/wallets/:id` | Bearer | Update wallet |
-| DELETE | `/wallets/:id` | Bearer | Delete wallet |
-
-### Transactions (`/transactions`)
-
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/transactions` | Bearer | List transactions (filterable) |
-| GET | `/transactions/:id` | Bearer | Get transaction |
-| POST | `/transactions` | Bearer | Create transaction |
-| PUT | `/transactions/:id` | Bearer | Update transaction |
-| DELETE | `/transactions/:id` | Bearer | Delete transaction |
-
-> Transactions update wallet balance atomically (PostgreSQL transaction).
-
-### Reports (`/reports`)
-
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/reports/summary` | Bearer | Income/expense/net summary |
-| GET | `/reports/by-category` | Bearer | Aggregated by category |
-| GET | `/reports/trend` | Bearer | Time-series (day/week/month) |
-| GET | `/reports/by-wallet` | Bearer | Aggregated by wallet |
-
-### Redis (`/redis`)
-
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/redis/get?key=...` | Bearer | Get value by key |
+### RPC (RabbitMQ `third_queue`)
+`redis.*`, `email.*`, `notification.*`, `upload.*`, `health.redis` — see
+`src/features/*/*.rpc.controller.ts`. `email.*` and sensitive `redis.*` require `rpcSig`;
+identity-bearing payloads require the gateway/tutor seal.
 
 ## Database Schema
 
-### Tables
+Third only queries the `notifications` table (plus `users` / `classes` / `class_students` for FK
+checks and ownership/teacher-student lookups):
 
-- **`users`** — id, userCode, email, username, firstName, lastName, password, avatar, phone, isActive, role (USER|ADMIN|MODERATOR|TUTOR|PARENT|STUDENT), createdAt, updatedAt
-- **`categories`** — id, name, type (INCOME|EXPENSE), parentId, icon, color, createdAt, updatedAt
-- **`wallets`** — id, userId, name, type (CASH|BANK|E_WALLET|CREDIT), currency, categoriesId[], balance, note, isDefault, isActive, createdAt, updatedAt
-- **`transactions`** — id, name, userId, walletId, categoryId, amount, note, type (INCOME|EXPENSE), status (PENDING|COMPLETED|CANCELLED), createdAt, updatedAt
+| Column | Notes |
+|---|---|
+| `id` | UUID PK (`gen_random_uuid()`) |
+| `user_id` | recipient, FK users (cascade) |
+| `sender_id` | FK users (set null) |
+| `class_id` | FK classes (cascade) |
+| `student_id` | FK users (cascade) |
+| `type` | `SYSTEM` / `TUITION` / `STUDENT` / `TUTOR` |
+| `title`, `content`, `sub_content` | text (title 255) |
+| `redirect_url` / `action_label` / `action_type` | link + CTA |
+| `is_read`, `read_at`, `metadata` | per-recipient read state / jsonb |
+| `created_at`, `updated_at` | timestamps |
 
-### Key Relationships
-- `wallets.userId` → `users.id` (CASCADE delete)
-- `transactions.userId` → `users.id` (CASCADE delete)
-- `transactions.walletId` → `wallets.id` (CASCADE delete)
-- `transactions.categoryId` → `categories.id` (CASCADE delete)
-- `categories.parentId` → `categories.id` (SET NULL on delete)
-- `wallets.categoriesId` — soft reference (uuid[] array, no FK constraint)
+Indexes: `notifications_user_id_created_at_idx` and `notifications_sender_id_idx`.
+DDL is owned by `tutor/prisma/schema.prisma` + migrations; `src/database/schema.ts` here is a
+query mirror (other tables in it are vestigial — do not query them from third).
 
 ## Key Architecture Decisions
 
 - **Validation**: Zod v4 schemas in `src/packages/entities/{domain}/` with `ZodValidationPipe`
-- **ORM**: Drizzle ORM with `postgres.js` driver (injection token `'DRIZZLE'`)
-- **Auth**: Global `JwtAuthGuard` with `@Public()` bypass; separate access/refresh tokens
-- **Balance**: Atomic wallet balance updates via `db.transaction()` (BEGIN/COMMIT)
-- **Response**: Global interceptor enforces `{ statusCode, message, data, timestamp, method, path }`
-- **Config**: Environment-based via `@nestjs/config`, validated at startup
+- **ORM**: Drizzle ORM with `postgres.js` for queries (token `'DRIZZLE'`); **DDL/migrations are Prisma in `../tutor`**.
+- **Auth**: Global `JwtAuthGuard` verifies access JWTs and the Redis session (`session:{userId}:{sid}`); `@Public()` bypasses. This repo issues no tokens.
+- **RPC security**: `email.*` and sensitive `redis.*` require an HMAC signature; identity (`userId`/`role`) is sealed. Secrets: `RPC_ACTOR_SECRET` (≥32 chars).
+- **Response**: Global interceptor enforces `{ statusCode, message, data, timestamp, method, path }`.
+- **Config**: `@nestjs/config`, fail-fast at boot for missing JWT/RPC secrets and invalid production `PASSWORD_RESET_URL_BASE`.
 
 ## Environment Variables
 
@@ -240,45 +206,46 @@ See `.env.example` for all options. Key variables:
 
 | Variable | Description |
 |---|---|
-| `PORT` | API server port (default: 8888) |
-| `DATABASE_URL` | PostgreSQL connection string |
-| `POSTGRES_*` | Alternative DB config (used if DATABASE_URL not set) |
-| `JWT_ACCESS_SECRET` | JWT signing secret for access tokens (UUID) |
-| `JWT_REFRESH_SECRET` | JWT signing secret for refresh tokens (UUID) |
-| `JWT_ACCESS_EXPIRES_SECONDS` | Access token TTL (default: 10800 = 3h) |
-| `JWT_REFRESH_EXPIRES_SECONDS` | Refresh token TTL (default: 604800 = 7d) |
-| `REDIS_HOST` / `REDIS_PORT` | Redis connection |
-| `MAIL_*` | SMTP config for email (optional in dev) |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials |
-| `GOOGLE_OAUTH_REDIRECT_URL` | Frontend redirect after OAuth |
-| `PASSWORD_RESET_URL_BASE` | Frontend reset password URL |
+| `NODE_ENV` / `PORT` | Standard bootstrap vars (API default `4003`; production disables Swagger/stack traces/dev CORS) |
+| `DATABASE_URL` or `POSTGRES_*` | PostgreSQL connection |
+| `JWT_ACCESS_SECRET` | **Verification only** (fallback `JWT_SECRET`); missing secret fails boot, no hardcoded fallback |
+| `JWT_REFRESH_SECRET` | Must match `user` service |
+| `JWT_ACCESS_EXPIRES_SECONDS` / `JWT_REFRESH_EXPIRES_SECONDS` | TTL metadata (third does not sign tokens) |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_URL` | Redis connection |
+| `RABBITMQ_URL` or `RABBITMQ_HOST/PORT/USER/PASSWORD/VHOST/TLS` | Broker; `RABBITMQ_USER=third_svc`, `RABBITMQ_PASSWORD` is this service's own credential (not the broker admin) |
+| `RPC_ACTOR_SECRET` | Shared HMAC key for RPC seal/signature (≥32 chars, same in gateway/user/tutor) |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_REQUIRE_TLS` | SMTP transport (STARTTLS required unless explicitly disabled) |
+| `MAIL_FROM` | Sender address |
+| `PASSWORD_RESET_URL_BASE` | Base URL for verify/account mail links; production requires public https |
+| `CLOUDFLARE_R2_ENDPOINT` / `_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` / `_BUCKET` / `_PUBLIC_URL` / `_REGION` | R2 uploads |
+| `CORS_ORIGINS` | Comma-separated allowlist; when unset, production disables CORS |
+| `NOTIFICATION_REDIRECT_HOSTS` | Allowed hosts for absolute `https://` notification redirect URLs |
 
 ## Infrastructure
 
 ```bash
-# Start services
-bun run compose:up          # Docker Compose
-bun run podman:up           # Podman Compose
+# Infrastructure (Postgres :5432, Redis :6380, RabbitMQ :5672) lives in the gateway repo
+cd ../gateway && docker compose -f docker-compose.infra.yml --env-file docker.env up -d
+cd ../third
 
-# Stop services
+# third-service only (joins external network 'tutor-app')
+bun run compose:up
 bun run compose:down
-
-# View logs
-podman compose logs -f postgres
 ```
 
 | Service | Host Port | Image |
 |---------|-----------|-------|
-| PostgreSQL | 5433 | postgres:16-alpine |
+| PostgreSQL | 5432 | postgres:16-alpine |
 | Redis | 6380 | redis:7-alpine |
 
 ## Migrations
 
+Third-service **does not own migrations**. DDL/schema is managed by the tutor repo's Prisma
+(`tutor/prisma/schema.prisma`), which mirrors the Drizzle schema used here for queries.
+
 ```bash
-# After editing src/database/schema.ts:
-bun run db:generate    # generates migration file
-bun run db:migrate     # applies to database
-bun run db:push        # pushes schema directly (dev only)
+bun run db:migrate       # → bun --cwd=../tutor run db:migrate (prisma migrate deploy)
+bun run db:migrate:dev   # → prisma migrate dev in ../tutor
 ```
 
 ## Seed Scripts

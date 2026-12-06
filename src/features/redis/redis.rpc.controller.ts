@@ -15,6 +15,11 @@ const TTL_REQUIRED_PREFIXES = [
   'reset-password-otp',
   'refresh:',
   'refresh-token:',
+  // Single-use email-verification tokens and revocation markers (F-32).
+  'verify-email:',
+  'revoked-',
+  // Brute-force counter written by user (F-32).
+  'current-password-attempts:',
 ];
 
 const delByPrefixSchema = z.object({
