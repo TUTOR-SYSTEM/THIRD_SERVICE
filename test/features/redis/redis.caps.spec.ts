@@ -6,10 +6,12 @@ import {
   REDIS_TTL_MAX_SECONDS,
   REDIS_WINDOW_MAX_SECONDS,
 } from '@packages/helpers/redis-keys.policy';
+import { REDIS_MAX_KEY_LENGTH, REDIS_MAX_VALUE_BYTES } from 'src/features/redis/redis.service';
 
 function makeService() {
   const client = {
     set: jest.fn().mockResolvedValue('OK'),
+    get: jest.fn().mockResolvedValue(null),
     del: jest.fn().mockResolvedValue(1),
     eval: jest.fn().mockResolvedValue(1),
   };
@@ -46,6 +48,49 @@ describe('Redis caps (report F-11)', () => {
     client.eval.mockResolvedValue(1);
     await expect(svc.incrWithWindow('login-fail:deadbeef', 900)).resolves.toBe(1);
     expect(client.eval).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows incr on the mail-rate family used by the email RPC (report F-21)', async () => {
+    const { svc, client } = makeService();
+    client.eval.mockResolvedValue(1);
+    await expect(svc.incrWithWindow('mail-rate:otp:' + 'a'.repeat(64), 3600)).resolves.toBe(1);
+    expect(client.eval).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows incr on the address-based reset/verify counters used by `user` (F-21 follow-up)', async () => {
+    const { svc, client } = makeService();
+    client.eval.mockResolvedValue(1);
+    await expect(
+      svc.incrWithWindow('reset-password-email-attempts:' + 'a'.repeat(64), 300),
+    ).resolves.toBe(1);
+    await expect(
+      svc.incrWithWindow('reset-password-email-window:' + 'a'.repeat(64), 3600),
+    ).resolves.toBe(1);
+    await expect(
+      svc.incrWithWindow('verify-email-resend-rate:' + 'a'.repeat(64), 3600),
+    ).resolves.toBe(1);
+    expect(client.eval).toHaveBeenCalledTimes(3);
+  });
+
+  it('caps key length and value bytes for every caller (report F-31)', async () => {
+    const { svc, client } = makeService();
+    const longKey = 'k'.repeat(REDIS_MAX_KEY_LENGTH + 1);
+
+    await expect(svc.set(longKey, 'v', 60)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.get(longKey)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.del(longKey)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.incrWithWindow(longKey, 60)).rejects.toBeInstanceOf(BadRequestException);
+    expect(client.set).not.toHaveBeenCalled();
+    expect(client.del).not.toHaveBeenCalled();
+  });
+
+  it('accepts a value at the byte cap and rejects one byte over (report F-31)', async () => {
+    const { svc, client } = makeService();
+    const atCap = 'x'.repeat(REDIS_MAX_VALUE_BYTES);
+
+    await expect(svc.set('cache:x', atCap, 60)).resolves.toBeUndefined();
+    await expect(svc.set('cache:y', atCap + 'x', 60)).rejects.toBeInstanceOf(BadRequestException);
+    expect(client.set).toHaveBeenCalledTimes(1);
   });
 
   it('rejects more than the per-call key limit in del', async () => {

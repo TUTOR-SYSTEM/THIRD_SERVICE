@@ -239,7 +239,10 @@ describe('NotificationService', () => {
     it('findById returns the row when it exists', async () => {
       repo.findById.mockResolvedValue({ id: ID });
 
-      await expect(service.findById(ID, ADMIN)).resolves.toEqual({ id: ID, detailUrl: '/notifications' });
+      await expect(service.findById(ID, ADMIN)).resolves.toEqual({
+        id: ID,
+        detailUrl: '/notifications',
+      });
     });
 
     it('findById throws NotFound when the row is missing', async () => {
@@ -251,7 +254,11 @@ describe('NotificationService', () => {
     it('markAsRead returns the updated row', async () => {
       repo.markAsRead.mockResolvedValue({ id: ID, isRead: true });
 
-      await expect(service.markAsRead(ID, ADMIN)).resolves.toEqual({ id: ID, isRead: true, detailUrl: '/notifications' });
+      await expect(service.markAsRead(ID, ADMIN)).resolves.toEqual({
+        id: ID,
+        isRead: true,
+        detailUrl: '/notifications',
+      });
     });
 
     it('markAsRead throws NotFound when no row matched', async () => {
