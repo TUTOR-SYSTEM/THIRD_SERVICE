@@ -4,11 +4,7 @@ import { lastValueFrom, of } from 'rxjs';
 import { ResponseInterceptor } from '@packages/interceptor/response.interceptor';
 import { SUCCESS_TRANSLATIONS, translateMessage } from '../../../src/data/i18n';
 
-const setup = (opts: {
-  metadata?: { message?: string };
-  statusCode?: number;
-  lang?: string;
-}) => {
+const setup = (opts: { metadata?: { message?: string }; statusCode?: number; lang?: string }) => {
   const request = { method: 'GET', url: '/things', language: opts.lang };
   const response = { statusCode: opts.statusCode };
   const ctx = {

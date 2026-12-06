@@ -2,7 +2,10 @@ import { Reflector } from '@nestjs/core';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { IS_PUBLIC_KEY } from '@packages/decorators/public.decorator';
 import { ZodValidationPipe } from '@packages/pipes';
-import { createNotificationSchema, getNotificationsQuerySchema } from '@packages/entities/notification';
+import {
+  createNotificationSchema,
+  getNotificationsQuerySchema,
+} from '@packages/entities/notification';
 import { NotificationController } from 'src/features/notification/notification.controller';
 import { NotificationService } from 'src/features/notification/notification.service';
 
@@ -61,7 +64,9 @@ describe('NotificationController (HTTP)', () => {
         throw new Error('expected validation to fail');
       } catch (err) {
         expect(err).toBeInstanceOf(UnprocessableEntityException);
-        const response = (err as UnprocessableEntityException).getResponse() as { errors: { field: string }[] };
+        const response = (err as UnprocessableEntityException).getResponse() as {
+          errors: { field: string }[];
+        };
         expect(response.errors.map((e) => e.field)).toContain(field);
       }
     });
@@ -122,7 +127,7 @@ describe('NotificationController (HTTP)', () => {
       expect(service.delete).toHaveBeenCalledWith('n', actor);
     });
 
-    it('PATCH /read-all marks only the current user\'s notifications', async () => {
+    it("PATCH /read-all marks only the current user's notifications", async () => {
       service.markAllAsRead.mockResolvedValue({ count: 2 });
 
       await controller.markAllAsRead(user);
