@@ -1,10 +1,11 @@
 # Rule: Database & migrations
 
-- **Never hand-edit anything under `drizzle/`** — those SQL files and `meta/` are generated.
-  (A PreToolUse hook blocks this.) Change the schema in `src/database/schema.ts` instead.
-- After editing `src/database/schema.ts`, run `bun run db:generate` to emit a migration, then
-  tell the user to run `bun run db:migrate` (or `bun run db:push` for dev). Do not run
-  destructive DB commands automatically.
+- **Third-service owns no migrations.** DDL is managed by the `tutor` repo's Prisma schema
+  (`tutor/prisma/schema.prisma`); third's `src/database/schema.ts` is a hand-synced Drizzle mirror
+  for queries. There is no `drizzle/` directory and no `drizzle.config.ts` here.
+- To change a table: update `tutor/prisma/schema.prisma`, generate/commit a Prisma migration
+  there, and mirror the column/index change in third's `schema.ts`. Run migrations via
+  `bun run db:migrate` (delegates to `../tutor`) — never destructive commands automatically.
 - All tables use UUID primary keys (`.defaultRandom()`), snake_case column names mapped from
   camelCase TS properties, and `created_at`/`updated_at` timestamps. Declare enums as
   `pgEnum('name', [...])` at the top of `schema.ts`.
@@ -43,8 +44,8 @@ third-service owns or should query that data. Concretely:
   likewise unused by any `src/features/` code — don't treat their presence as evidence a
   class/session feature exists here.
 
-`drizzle/` already has 5 generated migrations reflecting this full schema — that's expected
-given the above; it doesn't mean this repo runs code against all of it.
+This repo has no local migration folder; the full schema is materialised by tutor's Prisma
+migrations. That doesn't mean third runs code against all of it.
 
 ## Schema import gotcha (2026-09-29, updated 2026-10-10)
 
@@ -61,8 +62,7 @@ key holding a null-prototype ESM namespace, and drizzle's `is()` crashes on it
 (`Cannot read properties of null (reading 'constructor')`, logged misleadingly as "PostgreSQL
 connect failed"). The module therefore strips the `default` key (`Object.fromEntries(Object.entries(schema)
 .filter(([key]) => key !== 'default'))`) and passes `{ schema: tables }` to `drizzle()`. Keep that when touching the provider
-(same fix lives in `user` and `tutor-service`). `request_logs` also gained `ip` and
-`error_message` columns in gateway's schema — apply with `db:push` from gateway.
-The `test_scenarios`/`test_runs`/`test_fixtures` tables and their enums were removed from the mirror with the
-test-scenario feature (`/test-scenarios` is gone from gateway, third and tutor). They may still exist in Postgres
-until a drop migration runs in gateway.
+(same fix lives in `user` and `tutor-service`). The `request_logs` table still exists in the
+mirror but is unused: request logging was removed from third on 2026-11-28 (see
+`.claude/rules/conventions.md`). The `test_scenarios`/`test_runs`/`test_fixtures` tables and
+their enums were also removed with the test-scenario feature.

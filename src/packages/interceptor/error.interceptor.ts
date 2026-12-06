@@ -74,7 +74,9 @@ export class ErrorInterceptor implements NestInterceptor {
         }
 
         const originalStack = error instanceof Error ? error.stack : undefined;
-        const where = `${context.getClass().name}.${context.getHandler().name}`;
+        const controller = context.getClass?.()?.name ?? 'unknown';
+        const handler = context.getHandler?.()?.name ?? 'unknown';
+        const where = `${controller}.${handler}`;
 
         this.logger.error(formatErrorLog(`[HTTP ERROR] ${where}`, error), originalStack);
 

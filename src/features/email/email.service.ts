@@ -6,6 +6,7 @@ import { SendMailOptions } from '@packages/interfaces';
 import { renderPasswordResetOtpEmail } from './templates/password-reset-otp.template';
 import { renderAccountCreatedEmail } from './templates/account-created.template';
 import { renderAccountExistsEmail } from './templates/account-exists.template';
+import { resolvePasswordResetUrlBase } from './email-url-base';
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -19,9 +20,9 @@ export class EmailService {
   constructor(private readonly configService: ConfigService) {
     const host = this.configService.getOrThrow<string>('SMTP_HOST');
     this.from = this.configService.getOrThrow<string>('MAIL_FROM');
-    this.resetPasswordUrlBase = this.configService.get<string>(
-      'PASSWORD_RESET_URL_BASE',
-      'http://localhost:3000',
+    this.resetPasswordUrlBase = resolvePasswordResetUrlBase(
+      this.configService.get<string>('PASSWORD_RESET_URL_BASE'),
+      process.env.NODE_ENV,
     );
 
     const port = Number(this.configService.get<string>('SMTP_PORT', '587'));
@@ -33,13 +34,6 @@ export class EmailService {
     const pass = this.configService.get<string>('SMTP_PASS');
     if (!!user !== !!pass) {
       throw new Error('SMTP_USER and SMTP_PASS must be set together');
-    }
-
-    if (
-      process.env.NODE_ENV === 'production' &&
-      !this.configService.get<string>('PASSWORD_RESET_URL_BASE')
-    ) {
-      this.logger.warn('PASSWORD_RESET_URL_BASE is unset: verify-email links point at localhost');
     }
 
     this.transporter = nodemailer.createTransport({

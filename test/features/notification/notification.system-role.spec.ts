@@ -14,7 +14,14 @@ describe('NotificationService: SYSTEM role (internal services)', () => {
   };
   const service = new NotificationService(repo as unknown as NotificationRepository);
   const dto = (overrides: Record<string, unknown> = {}) =>
-    ({ type: 'TUTOR', title: 't', content: 'c', senderId: SENDER, userId: USER, ...overrides }) as never;
+    ({
+      type: 'TUTOR',
+      title: 't',
+      content: 'c',
+      senderId: SENDER,
+      userId: USER,
+      ...overrides,
+    }) as never;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -28,7 +35,9 @@ describe('NotificationService: SYSTEM role (internal services)', () => {
   });
 
   it('creates any type to a user without the tutor ownership checks', async () => {
-    await expect(service.createNotificationService(dto({ type: 'SYSTEM' }), SYSTEM_ROLE)).resolves.toEqual({ id: 'n1' });
+    await expect(
+      service.createNotificationService(dto({ type: 'SYSTEM' }), SYSTEM_ROLE),
+    ).resolves.toEqual({ id: 'n1' });
     expect(repo.tutorTeachesStudent).not.toHaveBeenCalled();
     expect(repo.tutorOwnsClass).not.toHaveBeenCalled();
     expect(repo.createMany).toHaveBeenCalledWith([expect.objectContaining({ userId: USER })]);
