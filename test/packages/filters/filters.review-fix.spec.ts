@@ -24,7 +24,9 @@ describe('RpcExceptionFilter (review-fix F-20)', () => {
 describe('ErrorInterceptor (review-fix F-20)', () => {
   it('does not log SQL params of a Failed query', async () => {
     const spy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    const err = new Error('Failed query: select * from users where email = $1\nparams: secret@x.com');
+    const err = new Error(
+      'Failed query: select * from users where email = $1\nparams: secret@x.com',
+    );
     await lastValueFrom(
       new ErrorInterceptor().intercept({} as any, { handle: () => throwError(() => err) }),
     ).catch(() => undefined);
@@ -55,7 +57,10 @@ describe('HttpExceptionFilter trace (review-fix F-31)', () => {
     let body: any;
     const response = { status: () => ({ json: (b: any) => (body = b) }) };
     const host = {
-      switchToHttp: () => ({ getRequest: () => ({ url: '/x', language: 'en' }), getResponse: () => response }),
+      switchToHttp: () => ({
+        getRequest: () => ({ url: '/x', language: 'en' }),
+        getResponse: () => response,
+      }),
     };
     new HttpExceptionFilter().catch(new InternalServerErrorException('boom'), host as any);
     return body;

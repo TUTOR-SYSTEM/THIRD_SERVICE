@@ -44,7 +44,7 @@ and **not auth/user/admin/student** (that's `user`). See
 | ---------------- | -------------------------------------------------------------------- |
 | Framework        | NestJS 11                                                          |
 | Language         | TypeScript 5                                                       |
-| Database         | PostgreSQL via Drizzle ORM + `postgres.js` — used by **only** the `notification` feature |
+| Database         | PostgreSQL: Drizzle ORM + `postgres.js` for queries (only `notification`); DDL/migrations via Prisma in `../tutor` |
 | Cache            | Redis (`ioredis`) — exposed to other services via the `redis.*` RPC patterns |
 | Messaging        | RabbitMQ — RMQ microservice listener (`third_queue`) with `@MessagePattern` responders on all 4 features (no pub/sub) |
 | Email            | Nodemailer (`nodemailer` package) over SMTP |
@@ -64,7 +64,7 @@ a leftover Swagger tag in `main.ts`, now removed) — file uploads go through Cl
 
 ```bash
 # Development
-bun start:dev             # Start dev server with watch (port 8888) + RMQ listener on third_queue
+bun start:dev             # Start dev server with watch (port 4003) + RMQ listener on third_queue
 bun start:debug           # Start with debug + watch
 bun run build             # Production build
 bun run start:prod        # Run compiled JS
@@ -81,11 +81,9 @@ bun run test:watch        # Watch mode
 bun run test:cov          # Coverage
 bun run test:e2e          # E2E tests (Supertest)
 
-# Database (Drizzle) — only the `notifications` table is actually owned/used here
-bun run db:generate       # Generate migration SQL from schema changes
-bun run db:migrate        # Run pending migrations
-bun run db:push           # Push schema directly (dev only)
-bun run db:studio         # Open Drizzle Studio
+# Database — DDL/migrations belong to ../tutor's Prisma; third only queries via Drizzle
+bun run db:migrate        # Delegates to `bun --cwd=../tutor run db:migrate`
+bun run db:migrate:dev    # Prisma migrate dev in ../tutor
 
 # Containers
 bun compose:up            # Docker Compose up -d
@@ -129,37 +127,22 @@ src/
 │   │   ├── upload.provider.ts    # S3Client factory (Cloudflare R2 endpoint)
 │   │   ├── upload.interface.ts
 │   │   └── upload.module.ts
-│   ├── redis/                    # Redis service wrapper (ioredis); also has redis.rpc.controller.ts
-│   │                              # (@MessagePattern('redis.*') mirror)
-│   └── log/                      # Owns `request_logs` (centralized cross-service request logging —
-│                                  # see gateway's `LogController` for the admin-facing read API).
-│                                  # log.controller.ts (HTTP, ADMIN only) + log.rpc.controller.ts
-│                                  # (`log.create`/`log.query`/`log.trace`, reached by every
-│                                  # service's LoggerInterceptor/TraceContextInterceptor via
-│                                  # `@packages/context/log-sink`) → log.service.ts →
-│                                  # log.repository.ts. log.gateway.ts is this repo's FIRST
-│                                  # WebSocket gateway (`@WebSocketGateway({ namespace: '/logs' })`,
-│                                  # JWT-in-handshake auth + role ADMIN, mirrors tutor-service's
-│                                  # `ChatGateway` pattern) — emits `log:new` right after
-│                                  # `LogService.createInternal()` inserts a row, so the admin
-│                                  # "Giám sát Request" FE page updates live. `socket.io`/
-│                                  # `@nestjs/websockets` are genuinely used here now — don't
-│                                  # assume they're vestigial like other unused deps in this repo.
+│   └── redis/                    # Redis service wrapper (ioredis); also has redis.rpc.controller.ts
+│                                  # (@MessagePattern('redis.*') mirror)
 └── packages/                     # Shared utilities (import via @packages/*)
     ├── decorators/                # @Public, @CurrentUser, @Roles, @ApiResponse
     ├── entities/notification/     # The only Zod schema/DTO domain in this repo
-    ├── filters/                   # HttpExceptionFilter (global) + RpcExceptionFilter (bound
-    │                              # per-controller on each `*.rpc.controller.ts`, never global)
+    ├── filters/                   # HttpExceptionFilter (HTTP global) + RpcExceptionFilter (RMQ microservice global)
     ├── guards/                    # JwtAuthGuard (global), RolesGuard, AdminRoleGuard,
     │                              # LanguageGuard, TokenBucketGuard (both also global, see app.module.ts)
     ├── helpers/                   # checkUuidValid, validateRequiredEnvs, etc.
-    ├── interceptor/                # ResponseInterceptor, ErrorInterceptor, LoggerInterceptor
+    ├── interceptor/                # Response, Error, RMQ ack, RPC identity/signature, trace
     ├── interfaces/                 # SendMailOptions, ApiResponseInterface
     └── pipes/                      # ZodValidationPipe
 
-drizzle/                          # Generated SQL migrations (5 so far) — see database.md
 test/
-└── jest-e2e.json
+└── jest-e2e.json                  # E2E config (Jest)
+
 ```
 
 ## Code Conventions
@@ -198,23 +181,24 @@ with `send()` must return a non-undefined value. See `../.claude/rules/architect
 
 ## Environment Variables
 
+Template: `.env.example` (copy sang `.env`/`docker.env`; file thật đều gitignored).
+
 | Variable                                | Description                              |
 | ---------------------------------------- | ------------------------------------------- |
-| `NODE_ENV`, `PORT`                        | Standard NestJS bootstrap vars (`PORT` default `8888`) |
+| `NODE_ENV`, `PORT`                        | Standard NestJS bootstrap vars (`PORT` default `4003`) |
 | `DATABASE_URL` or `POSTGRES_*`            | Postgres connection (only used by `notification`) |
-| `JWT_SECRET`                              | Used to construct the global `JwtModule` (token verification only — this repo issues no tokens) |
-| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` / `JWT_ACCESS_EXPIRES_SECONDS` / `JWT_REFRESH_EXPIRES_SECONDS` | Read by shared `@packages` auth code, must match `user`'s |
+| `JWT_ACCESS_SECRET` (fallback `JWT_SECRET`) / `JWT_REFRESH_SECRET` / `JWT_ACCESS_EXPIRES_SECONDS` / `JWT_REFRESH_EXPIRES_SECONDS` | JWT verification (third issues no tokens); **no hardcoded fallback** — missing secret fails boot. Must match `user`'s |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_URL`                                              | Redis connection |
 | `ENABLE_SWAGGER`                         | `true` exposes `/api-docs` outside development/test (default: off, even when `NODE_ENV` is unset) |
-| `RABBITMQ_URL`                | RabbitMQ connection URL (local `amqp://admin:admin@localhost:5672`; Railway: RabbitMQ service private URL). Optional if `RABBITMQ_HOST` is set: then built from `RABBITMQ_HOST`, `RABBITMQ_PORT` (5672), `RABBITMQ_USER`/`RABBITMQ_DEFAULT_USER`, `RABBITMQ_PASSWORD`/`RABBITMQ_DEFAULT_PASS`, `RABBITMQ_VHOST` (`/`), `RABBITMQ_TLS=true` (amqps) |
+| `RABBITMQ_URL` hoặc `RABBITMQ_HOST/PORT/USER/PASSWORD/VHOST/TLS` | Kết nối broker. `RABBITMQ_USER=third_svc`, `RABBITMQ_PASSWORD` là **credential riêng của third_svc** (F-25), không phải password admin; có thể dùng `RABBITMQ_THIRD_PASSWORD` cho compose/ACL. Khi có parts, app ưu tiên parts hơn `RABBITMQ_URL` |
 | `THIRD_QUEUE`                             | Overrides the RMQ listener queue name (default `third_queue`) |
 | `SMTP_HOST`                               | Required — SMTP server host; `EmailService` throws at construction if missing |
 | `SMTP_PORT` / `SMTP_SECURE`               | Default `587` / `false` (`SMTP_SECURE` auto-true on 465) |
 | `SMTP_USER` / `SMTP_PASS`                 | Optional SMTP auth, but must be set together |
 | `SMTP_REQUIRE_TLS`                        | STARTTLS is required unless set to `false` (local relays without TLS) |
-| `RPC_ACTOR_SECRET`                        | HMAC key for RPC identity seal and `rpcSig` (signed `email.*`, `log.query|trace|stats`, sensitive `redis.*`). Must match gateway/user |
+| `RPC_ACTOR_SECRET`                        | HMAC key for RPC identity seal and `rpcSig` (signed `email.*`, sensitive `redis.*`). **≥32 ký tự**, must match gateway/user/tutor; boot fail-fast nếu yếu |
 | `MAIL_FROM`                               | Required — sender address for outgoing mail |
-| `PASSWORD_RESET_URL_BASE`                 | Base URL used in the verify-email link and the login link of the account-created mail (the reset flow sends a code, no link) (default `http://localhost:3000`) |
+| `PASSWORD_RESET_URL_BASE`                 | Base URL for the verify-email/account-created mail links. Dev/test default `http://localhost:3000`; **production requires a public https URL** (unset/localhost/http → boot fails) |
 | `NOTIFICATION_REDIRECT_HOSTS`              | Comma-separated hosts allowed for absolute `https://` `redirectUrl` in notifications (internal `/path` always allowed); empty = only internal paths |
 | `CLOUDFLARE_R2_ENDPOINT` / `CLOUDFLARE_R2_ACCESS_KEY_ID` / `CLOUDFLARE_R2_SECRET_ACCESS_KEY` | Required — `UploadService` throws "R2 not configured" without them |
 | `CLOUDFLARE_R2_REGION`                    | Default `auto`                              |
@@ -228,8 +212,6 @@ with `send()` must return a non-undefined value. See `../.claude/rules/architect
   microservice listener setup
 - `src/features/redis/redis.rpc.controller.ts` — Reference RPC responder (generic KV patterns)
 - `src/features/notification/*` — The only full controller→service→repository→module feature
-- `src/features/log/log.gateway.ts` — This repo's first WebSocket gateway (`/logs`, admin-only
-  realtime feed of new `request_logs` rows)
 - `src/features/uploads/upload.provider.ts` — S3Client factory for Cloudflare R2
 - `src/features/email/email.service.ts` — Nodemailer SMTP wrapper
 - `src/packages/guards/` — `JwtAuthGuard`, `LanguageGuard`, `TokenBucketGuard` (all three global)
@@ -249,8 +231,8 @@ Cross-service rules (RPC contract, shared conventions baseline) live one level u
 
 Configured in `.claude/settings.json` (scripts in `.claude/hooks/`):
 
-- **PreToolUse (Write|Edit)** → `guard-paths.mjs` asks before editing generated
-  `drizzle/**` files.
+- **PreToolUse (Write|Edit)** → `guard-paths.mjs` asks before editing generated paths (third has
+  no local migrations; schema DDL lives in `../tutor/prisma`).
 - **PostToolUse (Write|Edit)** → `format-ts.mjs` runs prettier + eslint `--fix` on the
   touched `.ts/.js` file.
 - **Stop** → `review-skills.mjs` runs after each task that changed `src/`, and asks Claude to

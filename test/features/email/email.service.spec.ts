@@ -34,6 +34,28 @@ describe('EmailService', () => {
     expect(() => new EmailService(makeConfig({ SMTP_HOST: 'smtp.test' }))).toThrow('MAIL_FROM');
   });
 
+  it('refuses to construct in production with a localhost/unset link base (report F-28)', () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      expect(
+        () =>
+          new EmailService(
+            makeConfig({ ...baseConfig, PASSWORD_RESET_URL_BASE: 'http://localhost:3000' }),
+          ),
+      ).toThrow('public https URL');
+      expect(() => new EmailService(makeConfig(baseConfig))).toThrow('public https URL');
+      expect(
+        () =>
+          new EmailService(
+            makeConfig({ ...baseConfig, PASSWORD_RESET_URL_BASE: 'https://tutor.haiphan.org' }),
+          ),
+      ).not.toThrow();
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
+  });
+
   it('sends the reset code as one-time digit boxes in html and as plain text', async () => {
     sendMock.mockResolvedValue({ messageId: 'msg_1' });
     const service = new EmailService(makeConfig(baseConfig));
