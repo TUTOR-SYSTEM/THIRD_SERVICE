@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
 import {
@@ -23,7 +27,9 @@ const makeS3 = () => {
 };
 
 const pngBuffer = (width: number, height: number) =>
-  sharp({ create: { width, height, channels: 3, background: '#336699' } }).png().toBuffer();
+  sharp({ create: { width, height, channels: 3, background: '#336699' } })
+    .png()
+    .toBuffer();
 
 const file = (overrides: Partial<MulterFile>): MulterFile => ({
   fieldname: 'file',
@@ -48,7 +54,10 @@ describe('UploadService', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  const config = makeConfig({ CLOUDFLARE_R2_BUCKET: 'tutor-bucket', CLOUDFLARE_R2_PUBLIC_URL: PUBLIC_URL });
+  const config = makeConfig({
+    CLOUDFLARE_R2_BUCKET: 'tutor-bucket',
+    CLOUDFLARE_R2_PUBLIC_URL: PUBLIC_URL,
+  });
 
   describe('onModuleInit (R2 healthcheck)', () => {
     it('writes then deletes a probe object when R2 is reachable', async () => {
@@ -72,7 +81,12 @@ describe('UploadService', () => {
 
     it('logs the real error name, message and status on HTTP 403 with a hint, and does not throw', async () => {
       const { s3, send } = makeS3();
-      send.mockRejectedValue(Object.assign(new Error('denied'), { name: 'AccessDenied', $metadata: { httpStatusCode: 403 } }));
+      send.mockRejectedValue(
+        Object.assign(new Error('denied'), {
+          name: 'AccessDenied',
+          $metadata: { httpStatusCode: 403 },
+        }),
+      );
       const error = jest.spyOn(Logger.prototype, 'error');
 
       await expect(new UploadService(s3, config).onModuleInit()).resolves.toBeUndefined();
@@ -85,7 +99,12 @@ describe('UploadService', () => {
 
     it('logs the error name and status for other failures without throwing', async () => {
       const { s3, send } = makeS3();
-      send.mockRejectedValue(Object.assign(new Error('timeout'), { name: 'TimeoutError', $metadata: { httpStatusCode: 500 } }));
+      send.mockRejectedValue(
+        Object.assign(new Error('timeout'), {
+          name: 'TimeoutError',
+          $metadata: { httpStatusCode: 500 },
+        }),
+      );
       const error = jest.spyOn(Logger.prototype, 'error');
 
       await expect(new UploadService(s3, config).onModuleInit()).resolves.toBeUndefined();
@@ -100,7 +119,10 @@ describe('UploadService', () => {
       const service = new UploadService(s3, config);
       const original = await pngBuffer(3000, 1000);
 
-      const result = await service.upload(file({ originalname: 'photo.png', mimetype: 'image/png', buffer: original }), 'avatars');
+      const result = await service.upload(
+        file({ originalname: 'photo.png', mimetype: 'image/png', buffer: original }),
+        'avatars',
+      );
 
       const put = send.mock.calls[0][0];
       expect(put.input.Key).toMatch(/^avatars\/test-uuid\.jpg$/);
@@ -120,7 +142,9 @@ describe('UploadService', () => {
       const { s3, send } = makeS3();
       const small = await pngBuffer(200, 100);
 
-      await new UploadService(s3, config).upload(file({ originalname: 'x.png', mimetype: 'image/png', buffer: small }));
+      await new UploadService(s3, config).upload(
+        file({ originalname: 'x.png', mimetype: 'image/png', buffer: small }),
+      );
 
       const meta = await sharp(send.mock.calls[0][0].input.Body).metadata();
       expect(meta.width).toBe(200);
@@ -147,13 +171,17 @@ describe('UploadService', () => {
       const { s3, send } = makeS3();
 
       await expect(
-        new UploadService(s3, config).upload(file({ originalname: 'README', mimetype: 'application/octet-stream' })),
+        new UploadService(s3, config).upload(
+          file({ originalname: 'README', mimetype: 'application/octet-stream' }),
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(send).not.toHaveBeenCalled();
     });
 
     it('rejects with 503 when no S3 client is configured', async () => {
-      await expect(new UploadService(null, config).upload(file({}))).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(new UploadService(null, config).upload(file({}))).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
     });
 
     it('propagates S3 write failures to the caller', async () => {
@@ -191,7 +219,9 @@ describe('UploadService', () => {
 
   describe('getPublicUrl', () => {
     it('joins the configured public base and the object key', () => {
-      expect(new UploadService(null, config).getPublicUrl('uploads/x.jpg')).toBe(`${PUBLIC_URL}/uploads/x.jpg`);
+      expect(new UploadService(null, config).getPublicUrl('uploads/x.jpg')).toBe(
+        `${PUBLIC_URL}/uploads/x.jpg`,
+      );
     });
   });
 
@@ -222,11 +252,15 @@ describe('UploadService', () => {
       const { s3, send } = makeS3();
       send.mockRejectedValue(Object.assign(new Error('missing'), { name: 'NoSuchKey' }));
 
-      await expect(new UploadService(s3, config).download('uploads/gone')).rejects.toMatchObject({ name: 'NoSuchKey' });
+      await expect(new UploadService(s3, config).download('uploads/gone')).rejects.toMatchObject({
+        name: 'NoSuchKey',
+      });
     });
 
     it('rejects when no S3 client is configured', async () => {
-      await expect(new UploadService(null, config).download('uploads/k')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(new UploadService(null, config).download('uploads/k')).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
     });
   });
 
@@ -243,15 +277,21 @@ describe('UploadService', () => {
 
     it('throws NotFound (404) and does not delete when the key does not exist', async () => {
       const { s3, send } = makeS3();
-      send.mockRejectedValueOnce(Object.assign(new Error('nope'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } }));
+      send.mockRejectedValueOnce(
+        Object.assign(new Error('nope'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } }),
+      );
 
-      await expect(new UploadService(s3, config).delete('uploads/missing.jpg')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        new UploadService(s3, config).delete('uploads/missing.jpg'),
+      ).rejects.toBeInstanceOf(NotFoundException);
       expect(send).toHaveBeenCalledTimes(1);
       expect(send.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand);
     });
 
     it('rejects when no S3 client is configured', async () => {
-      await expect(new UploadService(null, config).delete('uploads/k')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(new UploadService(null, config).delete('uploads/k')).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
     });
   });
 

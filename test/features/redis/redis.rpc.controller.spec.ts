@@ -51,6 +51,20 @@ describe('RedisRpcController', () => {
     expect(redis.set).toHaveBeenCalledWith('k', 'v', undefined);
   });
 
+  it.each([
+    'verify-email:abc',
+    'revoked-session:u1:s1',
+    'revoked-refresh:u1:s1',
+    'current-password-attempts:u1',
+  ])('set requires ttlSeconds for %s (report F-32)', async (key) => {
+    await expect(controller.set({ key, value: 'v' })).rejects.toThrow(
+      'ttlSeconds is required for this key',
+    );
+    await expect(controller.set({ key, value: 'v', ttlSeconds: 60 })).resolves.toEqual({
+      ok: true,
+    });
+  });
+
   it('set propagates write failures instead of replying ok', async () => {
     redis.set.mockRejectedValue(new Error('READONLY'));
 

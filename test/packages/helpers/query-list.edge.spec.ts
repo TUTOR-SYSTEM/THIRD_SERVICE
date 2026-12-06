@@ -42,7 +42,9 @@ describe('buildListWhereClause — edge cases', () => {
     const clause = render(
       buildListWhereClause({
         filters: { amount: '5' } as never,
-        filterColumns: { amount: { column: items.amount, transform: (v: string) => Number(v) } } as never,
+        filterColumns: {
+          amount: { column: items.amount, transform: (v: string) => Number(v) },
+        } as never,
       }),
     );
     expect(clause?.params).toEqual([5]);

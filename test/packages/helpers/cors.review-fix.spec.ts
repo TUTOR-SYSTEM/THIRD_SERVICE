@@ -3,13 +3,14 @@ import { sanitizeLogMessage } from '../../../src/packages/helpers/sanitize-log.h
 
 describe('resolveCorsOrigins (F-18)', () => {
   it('uses the trimmed CORS_ORIGINS allowlist, dropping empties', () => {
-    expect(resolveCorsOrigins({ CORS_ORIGINS: ' https://a.com, ,https://b.com ,' } as any)).toEqual([
-      'https://a.com',
-      'https://b.com',
-    ]);
+    expect(resolveCorsOrigins({ CORS_ORIGINS: ' https://a.com, ,https://b.com ,' } as any)).toEqual(
+      ['https://a.com', 'https://b.com'],
+    );
   });
   it('allowlist wins even in production', () => {
-    expect(resolveCorsOrigins({ CORS_ORIGINS: 'https://a.com', NODE_ENV: 'production' } as any)).toEqual(['https://a.com']);
+    expect(
+      resolveCorsOrigins({ CORS_ORIGINS: 'https://a.com', NODE_ENV: 'production' } as any),
+    ).toEqual(['https://a.com']);
   });
   it('is true only for development/test without an allowlist, false otherwise', () => {
     expect(resolveCorsOrigins({} as any)).toBe(false);
