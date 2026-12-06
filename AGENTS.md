@@ -3,109 +3,107 @@
 ## Quick start
 
 ```bash
-bun run compose:up      # Start Postgres (5433) + Redis (6380)
-cp .env.example .env    # Edit secrets before running
-bun run db:migrate      # Apply pending migrations
-bun run start:dev       # Dev server on :8888 with --watch
+# Infra (Postgres/Redis/RabbitMQ) chạy từ repo gateway, network 'tutor-app':
+cd ../gateway && docker compose -f docker-compose.infra.yml --env-file docker.env up -d
+cd ../third
+cp .env.example .env      # điền secret trước khi chạy
+bun run db:migrate        # Prisma migrations (schema do ../tutor quản lý)
+bun run start:dev         # API :4003 + RMQ listener third_queue
 ```
 
-**First-time setup** (or after dropping DB):
+**Lần đầu / sau khi drop DB:**
 
 ```bash
-bun scripts/recreate-db.ts   # Drop → push schema → seed 3 accounts
+bun scripts/recreate-db.ts   # drop → push schema → seed 3 tài khoản
 ```
 
-- **Runtime**: Bun (`bun run <script>`). Install deps with `npm install` (lockfile is npm's).
-- **No branch/PR conventions** — just commit directly.
-- **No CI pipeline** exists yet.
+- **Runtime**: Bun (`bun run <script>`); cài dependency bằng `npm install` (lockfile npm).
+- **Không có quy ước branch/PR** — commit trực tiếp.
+- **CI**: `.gitlab-ci.yml` chạy install → typecheck → lint → test → build; deploy Railway ở nhánh `develop` (validation chạy cả trên `develop`).
 
 ## Commands (non-obvious)
 
 | Command | Note |
 |---|---|
-| `bun run lint` / `bun run lint:check` | Flat ESLint config (`eslint.config.mjs`) with `projectService: true` (type-checked). Slow on first run. |
-| `bun run format` / `bun run format:check` | Prettier only. **ESLint has `prettier/prettier: off`** — run format separately from lint. |
-| `bun run test` | **Bun test** (all `*.spec.ts` in `src/` and `test/`). |
-| `bun run test:unit` | Bun test limited to `test/` dir. |
-| `bun run test:e2e` | Jest with `test/jest-e2e.json` config (only if Node is available — Bun cannot run Jest 29). |
-| `bun run test:cov` | Bun test with `--coverage` (`c8`-backed). |
-| `bun run db:push` | Push schema directly (dev only — skips migration review). |
-| `bun run db:seed:user` / `bun run db:seed:users-bulk` | Bun scripts, not Drizzle. |
+| `bun run lint` / `bun run lint:check` | Flat ESLint config (`eslint.config.mjs`), type-checked (`projectService: true`), chậm lần đầu. |
+| `bun run format` / `bun run format:check` | Prettier. ESLint đã tắt `prettier/prettier` → chạy format riêng. |
+| `bun run test` | **Jest** (78 suite / 727 test hiện tại). Không có Bun test runner. |
+| `bun run test:cov` / `test:ci` | Jest coverage (v8) / CI mode. |
+| `bun run test:e2e` | Jest + Supertest (`test/jest-e2e.json`). |
+| `bun run db:migrate` / `db:migrate:dev` | Uỷ quyền cho Prisma của `../tutor`; third không sở hữu migration. |
+| `bun run db:seed:*` | Bun scripts trong `scripts/`. |
 
 ## Architecture
 
-- **Single NestJS app** (not a monorepo). Entry: `src/main.ts`.
-- **Global JWT guard** via `APP_GUARD` in `app.module.ts`. Use `@Public()` to bypass.
-- **Response shape** enforced by `ResponseInterceptor`: `{ statusCode, message, data, timestamp, method, path }`.
-- **Validation**: Zod v4 schemas in `src/packages/entities/{domain}/{domain}.schema.ts`, DTO types in `*.dto.ts`. Used via `ZodValidationPipe`.
-- **Database**: Drizzle ORM (`postgres.js` driver). Single schema file `src/database/schema.ts`. Drizzle injection token is the string `'DRIZZLE'`.
-- **Repository pattern is optional**: `category`, `wallet`, `transaction` have repositories; `auth`, `user` do not.
+- **Single NestJS app** (không phải monorepo). Entry: `src/main.ts`; HTTP + RMQ listener chạy cùng process.
+- **Global guards** qua `APP_GUARD` trong `app.module.ts`: `JwtAuthGuard`, `LanguageGuard`, `TokenBucketGuard`. Dùng `@Public()` để bỏ qua JWT.
+- **Response shape** do `ResponseInterceptor`: `{ statusCode, message, data, timestamp, method, path }`.
+- **Validation**: Zod v4 qua `ZodValidationPipe`; chỉ `notification` có schema/DTO.
+- **Database**: Drizzle ORM + `postgres.js` cho query đọc/ghi (chỉ `notifications`, `users`/`classes` cho FK/kiểm tra). **DDL/migration do Prisma của `../tutor` quản lý**; `src/database/schema.ts` ở third là bản mirror để query. Drizzle token: `'DRIZZLE'`.
+- **Repository**: chỉ `notification` theo đủ 4 lớp controller → service → repository → module.
 
 ## Imports
 
 ```ts
-// Path alias (configured in tsconfig.json, Jest, and ESLint):
-import { Public } from '@packages/decorators';
-
-// Relative imports within features (no alias):
-import { DRIZZLE } from '../../database/database.module';
+import { Public } from '@packages/decorators';        // alias @packages/*
+import { DRIZZLE } from '../../database/database.module'; // relative trong feature
 ```
 
-Only `@packages/*` is aliased. Do not create new aliases.
+Chỉ `@packages/*` được alias; không tạo alias mới.
 
-## Ports (non-standard vs defaults)
+## Ports
 
 | Service | Host port |
 |---|---|
-| PostgreSQL | `5433` (default `5432`) |
-| Redis | `6380` (default `6379`) |
-| API server | `8888` |
+| API server | `4003` |
+| PostgreSQL | `5432` (infra compose map `127.0.0.1:5432`) |
+| Redis | `6380` (map `127.0.0.1:6380:6379`) |
 
 ## Testing quirks
 
-- **Two test runners coexist**: Jest (`bun run test:e2e`) and Bun test (everything else). Write new unit tests as `*.spec.ts` (Bun test). E2E tests are `*.e2e-spec.ts` (Jest + Supertest).
-- Unit tests live in `test/` (co-located with source stubs also in `src/`). E2E tests in `test/`.
-- No DB fixtures or test containers exist — E2E tests currently only test the health endpoint.
-- **Jest 29 cannot run under Bun** (readonly `Error.prepareStackTrace`). Only the `test:e2e` script still uses Jest — requires Node.js.
+- **Một runner duy nhất: Jest** (đã bỏ Bun test). Unit + e2e đều dùng Jest; e2e cần Node (Jest 29 không chạy dưới Bun).
+- Test đặt trong `test/`; file `*.spec.ts` cho unit, `*.e2e-spec.ts` cho e2e.
+- Không có DB fixture/test container; e2e hiện chỉ test health endpoint.
 
 ## ESLint & TypeScript quirks
 
-- `strictNullChecks: true` only (not full `strict`). `noImplicitAny: false`.
-- ESLint uses `recommendedTypeChecked` — slow, needs all referenced .ts files. Ignores `drizzle/`, `dist/`, `coverage/`.
-- Rules `@typescript-eslint/no-explicit-any: off`, `prettier/prettier: off`.
-- Certain files (redis, mailer, jwt strategy) have relaxed `no-unsafe-*` rules.
+- Chỉ `strictNullChecks: true`, `noImplicitAny: false` (không full strict).
+- `recommendedTypeChecked`, cần toàn bộ file tham chiếu; ignore `dist/`, `coverage/`, `node_modules/`.
+- `@typescript-eslint/no-explicit-any: off`; `prettier/prettier: off`.
+- `amqplib` không có type chính thức → dùng khai báo nội bộ `src/packages/types/amqplib.d.ts`.
 
 ## Env & secrets
 
-- `.env` is gitignored. Copy from `.env.example` and set `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` (UUID v4).
-- `DATABASE_URL` is used if set; otherwise built from `POSTGRES_*` vars.
-- JWT falls back: `JWT_ACCESS_SECRET` → `JWT_SECRET` → hardcoded dev secret.
-- Email is optional in dev: forgot-password returns 200; the 6-digit reset code is emailed by third-service (SMTP must be configured).
+- `.env`/`docker.env` đều gitignored; dùng **`.env.example`** làm template.
+- JWT: bắt buộc `JWT_ACCESS_SECRET` (fallback `JWT_SECRET`); **không còn hardcoded fallback**. `JWT_REFRESH_SECRET` mặc định = access secret.
+- `RPC_ACTOR_SECRET` dùng chung 4 service, **bắt buộc ≥32 ký tự** (third fail-fast lúc boot).
+- `RABBITMQ_PASSWORD` là credential **riêng của service** (`third_svc`), không phải password broker admin.
+- `PASSWORD_RESET_URL_BASE` phải là **https công khai** khi `NODE_ENV=production` (localhost/http làm app không boot).
+- `PASSWORD_RESET_URL_BASE` mặc định `http://localhost:3000` ở dev/test.
 
 ## Docker
 
-- Uses `docker compose` (v2) — also works with `podman compose`.
-- Persistent volume `postgres_data` for DB.
-- Healthcheck on Postgres container (used by no other service, but available).
+- `docker-compose.infra.yml` (repo gateway) chạy Postgres/Redis/RabbitMQ trên network **`tutor-app`**.
+- `third/docker-compose.yml` chạy riêng third, join external `tutor-app`.
+- `docker-compose.system.yml` (gateway) là stack all-in-one, cũng dùng network `tutor-app`.
+- Healthcheck có ở Postgres/RabbitMQ; volume `postgres_data`.
 
-## Drizzle migrations
+## Migrations
+
+Third **không có migration riêng**:
 
 ```bash
-bun run db:generate   # After editing src/database/schema.ts
-bun run db:migrate    # Apply to DB
+bun run db:migrate      # → bun --cwd=../tutor run db:migrate (Prisma migrate deploy)
 ```
 
-Migrations land in `drizzle/`. Drizzle config in `drizzle.config.ts` duplicates the URL resolution logic from `DatabaseModule`.
+Schema nguồn: `tutor/prisma/schema.prisma` (mirror 1:1 với Drizzle schema của gateway/third).
+Đã bỏ `drizzle.config.ts`, `db:generate`, `db:push`, `db:studio` (drizzle-kit không còn là dependency).
 
 ## Skills (`.opencode/skills/`)
 
 | Skill | When to use |
-|---|---|---|
-| `drizzle-orm` | Drizzle queries, schema changes, migrations, seeding |
+|---|---|
+| `drizzle-orm` | Drizzle queries, schema changes, seeding |
 | `jwt-auth` | Auth flows, JWT tokens, guards, forgot/reset password |
-| `wallet-transaction` | Wallet & transaction CRUD, balance math, DTO/schema |
-| `presence` | Real-time Socket.io presence module (online/offline tracking via Redis) |
 | `module-consistency` | Ensure controller, service, repository, module stay in sync |
-| `feature-patterns` | Write new feature or modify existing — full layer-by-layer conventions |
-
-**Note**: `drizzle-kit push` requires `--force` in non-interactive shells (CI, scripts) to skip the TTY confirmation prompt.
+| `feature-patterns` | Write new feature or modify existing — layer-by-layer conventions |

@@ -18,17 +18,20 @@ import { RmqAckInterceptor, TraceContextInterceptor } from '@packages/intercepto
 import { RpcIdentityInterceptor } from '@packages/interceptor/rpc-identity.interceptor';
 import { RpcSignatureInterceptor } from '@packages/interceptor/rpc-signature.interceptor';
 import { resolveRabbitMqConnection } from '@packages/helpers/rmq-url.helper';
+import { assertRpcActorSecret } from '@packages/helpers/rpc-secret.helper';
 import {
-  assertDeadLetterTopology,
+  assertDeadLetterTopologySafe,
   deadLetterPolicyCommand,
+  deadLetterRetentionPolicyCommand,
+  DLQ_MAX_LENGTH,
+  DLQ_MESSAGE_TTL_MS,
 } from '@packages/helpers/rmq-dead-letter.helper';
 
 async function bootstrap() {
   // third-service verifies the user identity gateway/tutor seal on RPC: the secret is required.
-  const rpcActorSecret = process.env.RPC_ACTOR_SECRET?.trim();
-  if (!rpcActorSecret) {
-    throw new Error('RPC_ACTOR_SECRET must be set (shared with gateway and tutor)');
-  }
+  // F-27: refuse weak material at boot. The secret is still shared by all four services, so any
+  // holder can impersonate the others — per-service keys are the long-term fix (see report F-27).
+  const rpcActorSecret = assertRpcActorSecret(process.env.RPC_ACTOR_SECRET);
   // Broker settings come from RABBITMQ_USER/PASSWORD/PORT/HOST/VHOST in .env (RABBITMQ_URL only as fallback).
   const rabbitMq = resolveRabbitMqConnection();
   if (!rabbitMq) {
@@ -69,9 +72,18 @@ async function bootstrap() {
   // Dead-letter exchange and DLQ for rejected messages (report F-14). Declared before the listener
   // starts; the policy that routes `third_queue` to it is set once on the broker (see helper).
   const workQueue = process.env.THIRD_QUEUE ?? 'third_queue';
-  const dlq = await assertDeadLetterTopology(rabbitMq, workQueue);
+  // F-33: never let a broker outage block the HTTP API from starting.
+  const dlq = await assertDeadLetterTopologySafe(rabbitMq, workQueue);
+  if (dlq) {
+    Logger.log(
+      `DLQ ready: ${dlq.queue} (exchange ${dlq.exchange}). Policy needed on the broker: ${deadLetterPolicyCommand(workQueue)}`,
+      'Bootstrap',
+    );
+  }
+  // F-24: DLQ retention is declared when the queue is created; an older queue needs this policy.
   Logger.log(
-    `DLQ ready: ${dlq.queue} (exchange ${dlq.exchange}). Policy needed on the broker: ${deadLetterPolicyCommand(workQueue)}`,
+    `DLQ retention: TTL ${DLQ_MESSAGE_TTL_MS / 3_600_000}h, max ${DLQ_MAX_LENGTH} messages. ` +
+      `For a queue created before F-24 apply once: ${deadLetterRetentionPolicyCommand(workQueue)}`,
     'Bootstrap',
   );
 
@@ -142,14 +154,24 @@ async function bootstrap() {
     });
   }
 
-  await app.startAllMicroservices();
-  Logger.log(
-    `[THIRD] RabbitMQ listener bound (queue "${process.env.THIRD_QUEUE ?? 'third_queue'}")`,
-    'Bootstrap',
-  );
-
   const port = process.env.PORT ?? '4003';
   await app.listen(port);
   Logger.log(`[THIRD] listening on port ${port}`, 'Bootstrap');
+
+  // HTTP is already up; a broker outage only degrades the RPC listener (F-33).
+  void app
+    .startAllMicroservices()
+    .then(() =>
+      Logger.log(
+        `[THIRD] RabbitMQ listener bound (queue "${process.env.THIRD_QUEUE ?? 'third_queue'}")`,
+        'Bootstrap',
+      ),
+    )
+    .catch((error: unknown) =>
+      Logger.warn(
+        `[THIRD] RabbitMQ listener failed to start (${(error as Error)?.message ?? 'unknown'}); HTTP stays up`,
+        'Bootstrap',
+      ),
+    );
 }
 void bootstrap();

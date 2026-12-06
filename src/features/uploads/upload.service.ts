@@ -253,15 +253,10 @@ export class UploadService implements OnModuleInit {
    * uploaded (owner metadata). Objects without owner metadata are ADMIN-only. Returns the stored
    * content type and a safe filename.
    */
-  async assertDownloadable(
-    key: string,
-    actor: UploadActor,
-  ): Promise<{ contentType: string; contentLength?: number; filename: string }> {
-    this.assertValidKey(key);
+  private async headObject(key: string): Promise<HeadObjectCommandOutput> {
     const s3 = this.requireS3();
-    let head: HeadObjectCommandOutput;
     try {
-      head = await s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return await s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
     } catch (err) {
       const e = err as { name?: string };
       if (e.name === 'NoSuchKey' || e.name === 'NotFound') {
@@ -269,6 +264,14 @@ export class UploadService implements OnModuleInit {
       }
       throw err;
     }
+  }
+
+  async assertDownloadable(
+    key: string,
+    actor: UploadActor,
+  ): Promise<{ contentType: string; contentLength?: number; filename: string }> {
+    this.assertValidKey(key);
+    const head = await this.headObject(key);
     const owner = head.Metadata?.[OWNER_METADATA_KEY];
     // Gateway đã kiểm tra quyền theo buổi học/bài tập/bài giảng (exercise.fileAccess) → tin cờ đó.
     if (!actor.authorized && actor.role !== 'ADMIN' && (!owner || owner !== actor.userId)) {
@@ -313,16 +316,13 @@ export class UploadService implements OnModuleInit {
   /** 404 when the object does not exist (S3 DeleteObject alone is silent for missing keys). */
   async delete(key: string): Promise<void> {
     this.assertValidKey(key);
+    await this.headObject(key);
+    await this.removeObject(key);
+  }
+
+  /** DeleteObject only; callers must have checked existence/ownership already (F-46: one HEAD). */
+  private async removeObject(key: string): Promise<void> {
     const s3 = this.requireS3();
-    try {
-      await s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
-    } catch (err) {
-      const e = err as { name?: string };
-      if (e.name === 'NoSuchKey' || e.name === 'NotFound') {
-        throw new NotFoundException(ERROR_MESSAGES.FILE_NOT_FOUND);
-      }
-      throw err;
-    }
     await s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
 
@@ -333,22 +333,12 @@ export class UploadService implements OnModuleInit {
    */
   async deleteOwned(key: string, actor: UploadActor): Promise<void> {
     this.assertValidKey(key);
-    const s3 = this.requireS3();
-    let head: HeadObjectCommandOutput;
-    try {
-      head = await s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
-    } catch (err) {
-      const e = err as { name?: string };
-      if (e.name === 'NoSuchKey' || e.name === 'NotFound') {
-        throw new NotFoundException(ERROR_MESSAGES.FILE_NOT_FOUND);
-      }
-      throw err;
-    }
+    const head = await this.headObject(key);
     const owner = head.Metadata?.[OWNER_METADATA_KEY];
     if (actor.role !== 'ADMIN' && (!owner || owner !== actor.userId)) {
       throw new ForbiddenException(ERROR_MESSAGES.PERMISSION_DENIED);
     }
-    await this.delete(key);
+    await this.removeObject(key);
   }
 
   async uploadMultiple(

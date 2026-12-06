@@ -12,10 +12,16 @@ import {
 
 const SERVICE_NAME = 'third-service';
 
+/** Only IDs/tags reach logs: no newlines/ANSI, bounded length (report F-36). */
+export const TRACE_HEADER_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
+
+export function sanitizeTraceHeader(value: unknown): string | undefined {
+  const raw = Buffer.isBuffer(value) ? value.toString('utf8') : value;
+  return typeof raw === 'string' && TRACE_HEADER_PATTERN.test(raw) ? raw : undefined;
+}
+
 function readHeader(headers: Record<string, unknown> | undefined, key: string): string | undefined {
-  const value = headers?.[key];
-  if (Buffer.isBuffer(value)) return value.toString('utf8');
-  return typeof value === 'string' ? value : undefined;
+  return sanitizeTraceHeader(headers?.[key]);
 }
 
 /** Extracts `{pattern, headers}` from the RMQ context — AMQP headers live on `properties.headers`. */

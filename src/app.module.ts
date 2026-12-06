@@ -21,10 +21,10 @@ import { EmailModule } from './features/email/email.module';
     RedisModule,
     NotificationModule,
     UploadModule,
-    JwtModule.register({
-      secret: process.env.JWT_SECRET,
-      signOptions: { expiresIn: '1h' },
-    }),
+    // No default secret: `JwtAuthGuard` always passes `resolveJwtAccessSecret(...)` explicitly, and
+    // `main.ts` fail-fasts when it is missing. Registering `process.env.JWT_SECRET` here read an
+    // unset variable at import time and was misleading (F-39).
+    JwtModule.register({}),
   ],
   controllers: [AppController],
   providers: [
