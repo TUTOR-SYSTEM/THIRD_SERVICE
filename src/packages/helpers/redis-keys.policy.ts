@@ -19,6 +19,11 @@ export const SENSITIVE_KEY_PREFIXES: readonly string[] = [
   'current-password-attempts:',
   'forgot-password-rate:',
   'login-fail:',
+  // Infrastructure throttling counters written inside third: token bucket, upload quota and
+  // per-recipient mail quota. Deleting or poisoning them disables rate limiting (report F-23).
+  'ratelimit:',
+  'upload-rate:',
+  'mail-rate:',
 ];
 
 /** Read-only calls on these families need no signature (the gateway's session check reads them). */
@@ -29,10 +34,11 @@ export const REDIS_WINDOW_MAX_SECONDS = 24 * 60 * 60;
 export const REDIS_MAX_KEYS_PER_CALL = 100;
 
 /**
- * Key families `redis.incr` may count (report F-11). These are the only counters the callers
+ * Key families `redis.incr` may count (report F-11, F-21). These are the only counters the callers
  * (`user` login lockout, reset-code attempts, forgot-password rate limit, current-password
- * attempts, RPC actor replay) use. Anything else is refused, so a caller cannot create arbitrary
- * counters or touch a family outside its own contract.
+ * attempts, RPC actor replay, and third's own per-recipient mail limit `mail-rate:` (F-07)) use.
+ * Anything else is refused, so a caller cannot create arbitrary counters or touch a family outside
+ * its own contract. Any new counter family must be added here, or its caller fails with 400.
  */
 export const INCR_ALLOWED_PREFIXES: readonly string[] = [
   'login-fail:',
@@ -41,6 +47,13 @@ export const INCR_ALLOWED_PREFIXES: readonly string[] = [
   'forgot-password-rate:',
   'current-password-attempts:',
   'rpc-actor-replay:',
+  // Per-recipient mail counters written by EmailRpcController (report F-07, fixed in F-21).
+  'mail-rate:',
+  // Address-based reset/verify counters written by `user`. Its policy copy already lists them
+  // (fix(auth) dd18bef); third must accept them or `redis.incr` fails with 400 (same class as F-21).
+  'reset-password-email-attempts:',
+  'reset-password-email-window:',
+  'verify-email-resend-rate:',
 ];
 
 function hasPrefix(key: unknown, prefixes: readonly string[]): boolean {

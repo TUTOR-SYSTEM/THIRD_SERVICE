@@ -1,4 +1,10 @@
-import { ArgumentsHost, BadRequestException, ForbiddenException, HttpException, InternalServerErrorException } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { HttpExceptionFilter } from '@packages/filters/http-exception.filter';
 import { getRequestContext, runWithRequestContext } from '@packages/context/request-context';
 
@@ -87,10 +93,7 @@ describe('HttpExceptionFilter', () => {
   });
 
   it('echoes the serviceName carried by a relayed downstream error', () => {
-    const exception = new HttpException(
-      { message: 'downstream', serviceName: 'user' },
-      404,
-    );
+    const exception = new HttpException({ message: 'downstream', serviceName: 'user' }, 404);
 
     expect(run(exception).serviceName).toBe('user');
   });

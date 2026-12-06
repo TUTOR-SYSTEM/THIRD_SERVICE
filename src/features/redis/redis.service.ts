@@ -43,6 +43,10 @@ export const DELETABLE_PREFIX_PATTERN =
 
 const SCAN_BATCH = 200;
 
+/** Defensive caps for every caller (HTTP validates too, RPC/internal callers may not) — F-31. */
+export const REDIS_MAX_KEY_LENGTH = 256;
+export const REDIS_MAX_VALUE_BYTES = 64 * 1024;
+
 const INCR_WITH_WINDOW_SCRIPT = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then
@@ -125,18 +129,32 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async get(key: string): Promise<string | null> {
+  private requireKey(key: unknown): string {
     if (typeof key !== 'string' || key.length === 0) {
       throw new BadRequestException('key is required');
     }
-    return await this.client.get(key);
+    if (key.length > REDIS_MAX_KEY_LENGTH) {
+      throw new BadRequestException(`key must be at most ${REDIS_MAX_KEY_LENGTH} characters`);
+    }
+    return key;
+  }
+
+  private requireValue(value: unknown): string {
+    if (typeof value !== 'string') {
+      throw new BadRequestException('value must be a string');
+    }
+    if (Buffer.byteLength(value, 'utf8') > REDIS_MAX_VALUE_BYTES) {
+      throw new BadRequestException(`value must be at most ${REDIS_MAX_VALUE_BYTES / 1024}KB`);
+    }
+    return value;
+  }
+
+  async get(key: string): Promise<string | null> {
+    return await this.client.get(this.requireKey(key));
   }
 
   async exists(key: string): Promise<boolean> {
-    if (typeof key !== 'string' || key.length === 0) {
-      throw new BadRequestException('key is required');
-    }
-    return (await this.client.exists(key)) > 0;
+    return (await this.client.exists(this.requireKey(key))) > 0;
   }
 
   /**
@@ -145,21 +163,14 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * they must wait.
    */
   async ttl(key: string): Promise<number> {
-    if (typeof key !== 'string' || key.length === 0) {
-      throw new BadRequestException('key is required');
-    }
-    return await this.client.ttl(key);
+    return await this.client.ttl(this.requireKey(key));
   }
 
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
-    if (typeof key !== 'string' || key.length === 0) {
-      throw new BadRequestException('key is required');
-    }
-    if (typeof value !== 'string') {
-      throw new BadRequestException('value must be a string');
-    }
+    const safeKey = this.requireKey(key);
+    const safeValue = this.requireValue(value);
     if (ttlSeconds === undefined || ttlSeconds === null) {
-      await this.client.set(key, value);
+      await this.client.set(safeKey, safeValue);
       return;
     }
     // A bad TTL (0, negative, "300") used to fall through to a key that never expires —
@@ -170,7 +181,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (ttlSeconds > REDIS_TTL_MAX_SECONDS) {
       throw new BadRequestException('ttlSeconds is larger than the 30-day limit');
     }
-    await this.client.set(key, value, 'EX', Math.ceil(ttlSeconds));
+    await this.client.set(safeKey, safeValue, 'EX', Math.ceil(ttlSeconds));
   }
 
   /**
@@ -206,7 +217,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (keys.length > REDIS_MAX_KEYS_PER_CALL) {
       throw new BadRequestException('too many keys in one call');
     }
-    return await this.client.del(...keys);
+    const safeKeys = keys.map((key) => this.requireKey(key));
+    return await this.client.del(...safeKeys);
   }
 
   /**
@@ -214,10 +226,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * concurrent callers can never both read the same single-use token.
    */
   async getdel(key: string): Promise<string | null> {
-    if (typeof key !== 'string' || key.length === 0) {
-      throw new BadRequestException('key is required');
-    }
-    return await this.client.getdel(key);
+    return await this.client.getdel(this.requireKey(key));
   }
 
   /**
@@ -226,10 +235,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * a TTL. Returns the count after this increment.
    */
   async incrWithWindow(key: string, windowSeconds: number): Promise<number> {
-    if (typeof key !== 'string' || key.length === 0) {
-      throw new BadRequestException('key is required');
-    }
-    if (!isIncrAllowedKey(key)) {
+    const safeKey = this.requireKey(key);
+    if (!isIncrAllowedKey(safeKey)) {
       throw new BadRequestException('key family is not allowed for incr');
     }
     if (!Number.isInteger(windowSeconds) || windowSeconds <= 0) {
@@ -238,22 +245,26 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (windowSeconds > REDIS_WINDOW_MAX_SECONDS) {
       throw new BadRequestException('windowSeconds is larger than the 1-day limit');
     }
-    const count = await this.client.eval(INCR_WITH_WINDOW_SCRIPT, 1, key, windowSeconds);
+    const count = await this.client.eval(INCR_WITH_WINDOW_SCRIPT, 1, safeKey, windowSeconds);
     return Number(count);
   }
 
   /** Atomic INCRBY that also guarantees the key has a TTL (set when missing). */
   async incrByWithWindow(key: string, amount: number, windowSeconds: number): Promise<number> {
-    if (typeof key !== 'string' || key.length === 0) {
-      throw new BadRequestException('key is required');
-    }
+    const safeKey = this.requireKey(key);
     if (!Number.isInteger(amount) || amount <= 0) {
       throw new BadRequestException('amount must be a positive integer');
     }
     if (!Number.isInteger(windowSeconds) || windowSeconds <= 0) {
       throw new BadRequestException('windowSeconds must be a positive integer');
     }
-    const count = await this.client.eval(INCRBY_WITH_WINDOW_SCRIPT, 1, key, amount, windowSeconds);
+    const count = await this.client.eval(
+      INCRBY_WITH_WINDOW_SCRIPT,
+      1,
+      safeKey,
+      amount,
+      windowSeconds,
+    );
     return Number(count);
   }
 
