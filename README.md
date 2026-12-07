@@ -11,9 +11,11 @@ Infra/utility service for the tutoring platform: transactional email (SMTP), in-
 cd ../gateway && docker compose -f docker-compose.infra.yml --env-file docker.env up -d
 cd ../third
 
-# 2. Copy env and edit secrets
+# 2. Copy env and edit secrets (.env for local dev, docker.env for compose)
 cp .env.example .env
+cp .env.example docker.env
 # Required: JWT_ACCESS_SECRET, RPC_ACTOR_SECRET (>=32 chars), SMTP_*, MAIL_FROM, R2_*
+bun run env:check          # fails fast on missing/weak variables (default: docker.env)
 
 # 3. Install dependencies
 npm install
@@ -229,9 +231,17 @@ cd ../gateway && docker compose -f docker-compose.infra.yml --env-file docker.en
 cd ../third
 
 # third-service only (joins external network 'tutor-app')
-bun run compose:up
+bun run env:check       # manual preflight; compose:up also runs it automatically
+bun run compose:up      # = node scripts/check-env.mjs --env-file docker.env && docker compose --env-file docker.env up -d
 bun run compose:down
 ```
+
+`scripts/check-env.mjs` reads `docker.env` (or pass another file / `--env-file <path>`) and exits
+non-zero — before anything is built — when a variable required by `docker-compose.yml` interpolation
+or by the app's boot path (`RPC_ACTOR_SECRET`, `SMTP_HOST`, `MAIL_FROM`, JWT secret, Postgres/Redis/
+RabbitMQ credentials) is missing, empty, too short, or (in production) a placeholder/localhost value.
+Shell variables win over the file, matching `docker compose --env-file` precedence. Secrets are
+never printed, only variable names.
 
 | Service | Host Port | Image |
 |---------|-----------|-------|

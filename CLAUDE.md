@@ -86,7 +86,8 @@ bun run db:migrate        # Delegates to `bun --cwd=../tutor run db:migrate`
 bun run db:migrate:dev    # Prisma migrate dev in ../tutor
 
 # Containers
-bun compose:up            # Docker Compose up -d
+bun run env:check         # Preflight docker.env (missing/weak vars) — compose:up runs it first
+bun compose:up            # Env preflight, then Docker Compose up -d (--env-file docker.env)
 bun compose:down          # Docker Compose down
 bun podman:up             # Podman Compose up -d
 bun podman:down           # Podman Compose down
@@ -190,7 +191,7 @@ Template: `.env.example` (copy sang `.env`/`docker.env`; file thật đều giti
 | `JWT_ACCESS_SECRET` (fallback `JWT_SECRET`) / `JWT_REFRESH_SECRET` / `JWT_ACCESS_EXPIRES_SECONDS` / `JWT_REFRESH_EXPIRES_SECONDS` | JWT verification (third issues no tokens); **no hardcoded fallback** — missing secret fails boot. Must match `user`'s |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_URL`                                              | Redis connection |
 | `ENABLE_SWAGGER`                         | `true` exposes `/api-docs` outside development/test (default: off, even when `NODE_ENV` is unset) |
-| `RABBITMQ_URL` hoặc `RABBITMQ_HOST/PORT/USER/PASSWORD/VHOST/TLS` | Kết nối broker. `RABBITMQ_USER=third_svc`, `RABBITMQ_PASSWORD` là **credential riêng của third_svc** (F-25), không phải password admin; có thể dùng `RABBITMQ_THIRD_PASSWORD` cho compose/ACL. Khi có parts, app ưu tiên parts hơn `RABBITMQ_URL` |
+| `RABBITMQ_URL` hoặc `RABBITMQ_HOST/PORT/USER/PASSWORD/VHOST/TLS` | Kết nối broker. `docker-compose.yml` nội suy **`RABBITMQ_USER` + `RABBITMQ_PASSWORD`** (credential broker dùng chung — không hard-code user ACL); `RABBITMQ_THIRD_PASSWORD` chỉ còn dùng cho `rabbitmq-acl` của stack infra. Khi có parts, app ưu tiên parts hơn `RABBITMQ_URL` |
 | `THIRD_QUEUE`                             | Overrides the RMQ listener queue name (default `third_queue`) |
 | `SMTP_HOST`                               | Required — SMTP server host; `EmailService` throws at construction if missing |
 | `SMTP_PORT` / `SMTP_SECURE`               | Default `587` / `false` (`SMTP_SECURE` auto-true on 465) |
