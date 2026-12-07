@@ -39,6 +39,11 @@ or different in third-service.
 - **JwtAuthGuard also checks the DB role** (2026-11-24): after the Redis session check it loads
   `isActive` + `role` and rejects (401) a token whose `role` differs from the user row.
 - **RabbitMQ in third `main.ts`** (2026-11-28): uses `resolveRabbitMqConnection()` (object from `RABBITMQ_HOST` (default localhost)/`PORT`/`USER`/`PASSWORD`/`VHOST`/`TLS`, `RABBITMQ_URL` only as fallback) for both the DLQ assert and the RMQ listener. Other repos still use the URL form. Older note: `resolveRabbitMqUrl()` (`@packages/helpers/rmq-url.helper`) uses `RABBITMQ_URL`, else builds one from `RABBITMQ_HOST`/`PORT`/`USER`|`DEFAULT_USER`/`PASSWORD`|`DEFAULT_PASS`/`VHOST`/`TLS`. Same helper (`rabbitmq/rmq-url.ts`) lives in gateway, user, tutor, user-tutor-link; keep the copies identical.
+- **Compose preflight**: `bun run compose:up` / `podman:up` run `scripts/check-env.mjs` first. It
+  reads `docker.env` (or `--env-file <path>`) and exits non-zero on missing/weak variables before
+  anything is built; it never prints values. When an env var becomes boot-required (or is
+  interpolated by `docker-compose.yml` via `${VAR:?}`), add it to that script's `REQUIRED` list and
+  to `.env.example` in the same change.
 - **Swagger is opt-in**: only when `NODE_ENV` is development/test or `ENABLE_SWAGGER=true` (unset
   `NODE_ENV` no longer exposes `/api-docs`). `main.ts` calls `app.enableShutdownHooks()`.
 - **No raw error text to HTTP clients**: `ErrorInterceptor` always answers non-HTTP, non-constraint errors with
