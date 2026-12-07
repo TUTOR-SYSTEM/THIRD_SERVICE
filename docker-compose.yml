@@ -31,7 +31,7 @@ services:
       <<: [*infra-env, *db-env]
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: '5672'
-      RABBITMQ_USER: third_svc
+      RABBITMQ_USER: ${RABBITMQ_USER:?set RABBITMQ_USER}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
       PORT: '4003'
       # Production-safe default: Swagger, 5xx stack traces and dev CORS are off.
