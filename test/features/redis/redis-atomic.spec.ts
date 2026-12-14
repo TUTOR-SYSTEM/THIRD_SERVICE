@@ -17,6 +17,17 @@ describe('RedisService atomic helpers', () => {
     await service.onModuleDestroy();
   });
 
+  it('claimOnce uses SET NX EX and reports whether this call created the key', async () => {
+    const spy = jest
+      .spyOn(service.client, 'set')
+      .mockResolvedValueOnce('OK' as never)
+      .mockResolvedValueOnce(null as never);
+
+    await expect(service.claimOnce('rpc-replay:sig:a', 600)).resolves.toBe(true);
+    await expect(service.claimOnce('rpc-replay:sig:a', 600)).resolves.toBe(false);
+    expect(spy).toHaveBeenCalledWith('rpc-replay:sig:a', '1', 'EX', 600, 'NX');
+  });
+
   it('getdel uses GETDEL so the read and the delete are one atomic step', async () => {
     const spy = jest.spyOn(service.client, 'getdel').mockResolvedValue('user-1');
 

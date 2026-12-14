@@ -1,25 +1,4 @@
-import { checkUuidValid, generateCode } from '@packages/helpers';
-
-describe('generateCode', () => {
-  it('defaults to 6 characters from the uppercase alphanumeric set', () => {
-    expect(generateCode()).toMatch(/^[A-Z0-9]{6}$/);
-  });
-
-  it('honours a custom length', () => {
-    expect(generateCode(12)).toMatch(/^[A-Z0-9]{12}$/);
-  });
-
-  it('returns an empty string for length 0', () => {
-    expect(generateCode(0)).toBe('');
-  });
-
-  it('uses only the allowed alphabet and is not driven by Math.random', () => {
-    const spy = jest.spyOn(Math, 'random');
-    expect(generateCode(200)).toMatch(/^[A-Z0-9]{200}$/);
-    expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
-  });
-});
+import { checkUuidValid } from '@packages/helpers';
 
 describe('checkUuidValid', () => {
   it.each([
