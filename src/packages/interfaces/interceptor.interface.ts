@@ -1,4 +1,5 @@
 export interface ApiResponseInterface<T = unknown> {
+  success: true;
   statusCode: number;
   message: string;
   data: T;

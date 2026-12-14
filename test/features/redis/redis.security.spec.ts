@@ -3,7 +3,7 @@ import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { PATTERN_METADATA } from '@nestjs/microservices/constants';
 import { IS_PUBLIC_KEY } from '@packages/decorators/public.decorator';
 import { ROLES_KEY } from '@packages/decorators/roles.decorator';
-import { AdminRoleGuard, RolesGuard } from '@packages/guards';
+import { AdminRoleGuard } from '@packages/guards';
 import { RedisController } from 'src/features/redis/redis.controller';
 import { RedisRpcController } from 'src/features/redis/redis.rpc.controller';
 import { RedisService } from 'src/features/redis/redis.service';

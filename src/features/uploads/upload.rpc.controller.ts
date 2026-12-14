@@ -1,5 +1,6 @@
 import { BadRequestException, Controller, ForbiddenException } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
+import { z } from 'zod';
 import { ERROR_MESSAGES } from 'src/data/constants';
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from './upload.constant';
 import { UploadService } from './upload.service';
@@ -14,6 +15,41 @@ interface UploadRpcFile {
   /** base64 string (gateway contract); legacy `{ type: 'Buffer', data }` is still accepted. */
   buffer: string | { type: 'Buffer'; data: number[] };
 }
+
+const TOO_LARGE = `File exceeds ${MAX_UPLOAD_BYTES / 1024 / 1024}MB limit`;
+// base64 is ~4/3 of the decoded size.
+const MAX_BASE64_LENGTH = Math.ceil((MAX_UPLOAD_BYTES * 4) / 3) + 4;
+
+/**
+ * Wire shape of one RPC file. `buffer` is base64 (gateway contract); the legacy
+ * `{ type: 'Buffer', data }` form is still accepted, but both are size-checked before decoding.
+ */
+const uploadRpcFileSchema = z.object(
+  {
+    fieldname: z.string().max(100).optional(),
+    originalname: z
+      .string({ message: 'File name is required' })
+      .min(1, 'File name is required')
+      .max(255),
+    encoding: z.string().max(50).optional(),
+    mimetype: z.string().max(255).optional(),
+    size: z.number().optional(),
+    buffer: z.union(
+      [
+        z
+          .string()
+          .min(1, 'file is required')
+          .max(Math.ceil((MAX_UPLOAD_BYTES * 4) / 3) + 4, TOO_LARGE),
+        z.object({
+          type: z.literal('Buffer'),
+          data: z.array(z.number().int().min(0).max(255)).min(1).max(MAX_UPLOAD_BYTES, TOO_LARGE),
+        }),
+      ],
+      { message: 'file is required' },
+    ),
+  },
+  { message: 'file is required' },
+);
 
 /**
  * Message-pattern mirror of `UploadController` — reached only by the gateway's `THIRD_SERVICE`
@@ -35,7 +71,7 @@ export class UploadRpcController {
     await this.uploadService.consumeUploadQuota(actor.userId, 1);
     return this.uploadService.upload(
       this.reconstruct(payload.file),
-      this.folderFor(actor.role),
+      this.uploadService.folderFor(actor.role),
       actor.userId,
     );
   }
@@ -52,7 +88,7 @@ export class UploadRpcController {
     await this.uploadService.consumeUploadQuota(actor.userId, payload.files.length);
     return this.uploadService.uploadMultiple(
       payload.files.map((file) => this.reconstruct(file)),
-      this.folderFor(actor.role),
+      this.uploadService.folderFor(actor.role),
       actor.userId,
     );
   }
@@ -71,7 +107,7 @@ export class UploadRpcController {
   }
 
   /**
-   * ADMIN only (mirrors the HTTP `DELETE /upload/:key` RolesGuard). The gateway forwards the
+   * ADMIN only over RPC. The gateway forwards the
    * caller's `role`; a missing or non-ADMIN role is rejected (fail closed). Replies `{ ok, key }`
    * so the caller never sees an empty reply after a successful delete.
    */
@@ -82,11 +118,6 @@ export class UploadRpcController {
     }
     await this.uploadService.delete(payload.key);
     return { ok: true, key: payload.key };
-  }
-
-  /** Học sinh upload (bài nộp) vào thư mục riêng; ADMIN/TUTOR dùng thư mục tài liệu chung. */
-  private folderFor(role: string): string {
-    return role === 'STUDENT' ? 'submissions' : 'uploads';
   }
 
   private requireActor(payload: { userId?: unknown; role?: unknown }): {
@@ -103,26 +134,34 @@ export class UploadRpcController {
   }
 
   private reconstruct(file: UploadRpcFile): MulterFile {
-    if (!file?.buffer) throw new BadRequestException('file is required');
-    // base64 is ~4/3 of the decoded size: refuse oversized payloads before decoding them.
+    // Size first (cheap), so an oversized payload is refused before Zod walks a huge byte array.
+    // Then the shape: a non-string mimetype/name used to throw a TypeError (500), which nacked a
+    // large base64 payload into the DLQ instead of replying 400.
+    const raw = (file as { buffer?: unknown } | undefined)?.buffer;
+    const legacyBytes = (raw as { data?: unknown } | undefined)?.data;
     if (
-      typeof file.buffer === 'string' &&
-      file.buffer.length > Math.ceil((MAX_UPLOAD_BYTES * 4) / 3) + 4
+      (typeof raw === 'string' && raw.length > MAX_BASE64_LENGTH) ||
+      (Array.isArray(legacyBytes) && legacyBytes.length > MAX_UPLOAD_BYTES)
     ) {
-      throw new BadRequestException(`File exceeds ${MAX_UPLOAD_BYTES / 1024 / 1024}MB limit`);
+      throw new BadRequestException(TOO_LARGE);
     }
+    const parsed = uploadRpcFileSchema.safeParse(file);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((i) => i.message).join('; '));
+    }
+    const data = parsed.data;
     const buffer =
-      typeof file.buffer === 'string'
-        ? Buffer.from(file.buffer, 'base64')
-        : Buffer.from(file.buffer.data);
+      typeof data.buffer === 'string'
+        ? Buffer.from(data.buffer, 'base64')
+        : Buffer.from(data.buffer.data);
     if (buffer.length > MAX_UPLOAD_BYTES) {
-      throw new BadRequestException(`File exceeds ${MAX_UPLOAD_BYTES / 1024 / 1024}MB limit`);
+      throw new BadRequestException(TOO_LARGE);
     }
     return {
-      fieldname: file.fieldname ?? 'file',
-      originalname: file.originalname,
-      encoding: file.encoding ?? '7bit',
-      mimetype: file.mimetype,
+      fieldname: data.fieldname ?? 'file',
+      originalname: data.originalname,
+      encoding: data.encoding ?? '7bit',
+      mimetype: data.mimetype ?? '',
       size: buffer.length,
       buffer,
     };

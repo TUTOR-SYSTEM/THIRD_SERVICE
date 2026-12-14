@@ -107,7 +107,12 @@ describe('RedisRpcController redis.set TTL guard', () => {
     },
   );
 
-  it('still allows ordinary keys without a TTL', async () => {
-    await expect(controller.set({ key: 'plain', value: 'v' })).resolves.toEqual({ ok: true });
+  it('refuses ordinary keys without a TTL too (no unbounded keys over RPC)', async () => {
+    await expect(controller.set({ key: 'plain', value: 'v' })).rejects.toThrow(
+      'ttlSeconds is required for this key',
+    );
+    await expect(controller.set({ key: 'plain', value: 'v', ttlSeconds: 60 })).resolves.toEqual({
+      ok: true,
+    });
   });
 });
