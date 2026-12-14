@@ -51,18 +51,44 @@ describe('DatabaseModule drizzle factory', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  it('bounds the pool and drains it on application shutdown', async () => {
+    const client = Object.assign(clientThat(true), {
+      end: jest.fn().mockResolvedValue(undefined),
+    });
+    postgresMock.mockReturnValue(client);
+    await factory(
+      configWith({ DATABASE_URL: 'postgres://u:p@host:5433/db', POSTGRES_POOL_MAX: '4' }),
+    );
+
+    expect(postgresMock).toHaveBeenCalledWith(
+      'postgres://u:p@host:5433/db',
+      expect.objectContaining({ max: 4, idle_timeout: 30, connect_timeout: 10 }),
+    );
+    await new DatabaseModule().onApplicationShutdown();
+    expect(client.end).toHaveBeenCalledWith({ timeout: 5 });
+    // A second shutdown call is a no-op.
+    await new DatabaseModule().onApplicationShutdown();
+    expect(client.end).toHaveBeenCalledTimes(1);
+  });
+
   it('connects with DATABASE_URL when it is set', async () => {
     postgresMock.mockReturnValue(clientThat(true));
     await factory(configWith({ DATABASE_URL: 'postgres://u:p@host:5433/db' }));
 
-    expect(postgresMock).toHaveBeenCalledWith('postgres://u:p@host:5433/db');
+    expect(postgresMock).toHaveBeenCalledWith(
+      'postgres://u:p@host:5433/db',
+      expect.objectContaining({ max: 10 }),
+    );
   });
 
   it('builds the connection string from POSTGRES_* and URL-encodes the password', async () => {
     postgresMock.mockReturnValue(clientThat(true));
     await factory(configWith(fullPgEnv));
 
-    expect(postgresMock).toHaveBeenCalledWith('postgres://svc:p%40ss%2Fword@db.local:5432/third');
+    expect(postgresMock).toHaveBeenCalledWith(
+      'postgres://svc:p%40ss%2Fword@db.local:5432/third',
+      expect.objectContaining({ max: 10 }),
+    );
   });
 
   it('strips the esModuleInterop `default` key before handing the schema to drizzle', async () => {

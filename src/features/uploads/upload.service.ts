@@ -120,6 +120,11 @@ export class UploadService implements OnModuleInit {
     }
   }
 
+  /** Học sinh upload (bài nộp) vào thư mục riêng; ADMIN/TUTOR dùng thư mục tài liệu chung. */
+  folderFor(role: string): string {
+    return role === 'STUDENT' ? 'submissions' : 'uploads';
+  }
+
   /** Only ADMIN, TUTOR and STUDENT may upload (PARENT is refused). Fail closed on a missing role. */
   assertUploaderRole(role: string | undefined): void {
     if (!role || !UPLOADER_ROLES.has(role)) {
@@ -164,7 +169,7 @@ export class UploadService implements OnModuleInit {
         `File must be between 1 byte and ${MAX_UPLOAD_BYTES / 1024 / 1024}MB`,
       );
     }
-    const mimetype = (file.mimetype ?? '').toLowerCase();
+    const mimetype = typeof file.mimetype === 'string' ? file.mimetype.toLowerCase() : '';
     if (typeof file.originalname !== 'string' || file.originalname.length === 0) {
       throw new BadRequestException('File name is required');
     }

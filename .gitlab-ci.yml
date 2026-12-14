@@ -24,7 +24,9 @@ stages:
 install:
   stage: install
   script:
-    - npm install
+    # Same lockfile as the Docker image (bun.lock), so CI tests what ships (package-lock.json removed).
+    - npm install -g bun@1
+    - bun install --frozen-lockfile
   artifacts:
     paths:
       - node_modules/
@@ -44,7 +46,8 @@ lint:
   dependencies:
     - install
   script:
-    - npm run lint
+    # lint:check, not lint: `lint` runs eslint --fix, which must not rewrite files in CI.
+    - npm run lint:check
   rules: *rules_all_branches
 
 test:
@@ -52,7 +55,8 @@ test:
   dependencies:
     - install
   script:
-    - npm run test
+    # test:ci = jest --coverage --ci; jest.config.js fails the job below 80% coverage.
+    - npm run test:ci
   rules:
     - exists:
         - '**/*.spec.ts'
