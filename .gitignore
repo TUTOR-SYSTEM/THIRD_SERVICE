@@ -70,3 +70,9 @@ docker.env
 
 # Jev router skill dependencies
 .claude/skills/*/node_modules/
+
+# Python bytecode (Claude Code hooks) and local test/report output
+__pycache__/
+*.pyc
+coverage-report.txt
+report.html

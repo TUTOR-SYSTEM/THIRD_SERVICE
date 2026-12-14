@@ -45,10 +45,11 @@ describe('RedisRpcController', () => {
     expect(redis.set).toHaveBeenCalledWith('k', 'v', 60);
   });
 
-  it('set forwards an undefined ttl when none is provided', async () => {
-    await controller.set({ key: 'k', value: 'v' });
-
-    expect(redis.set).toHaveBeenCalledWith('k', 'v', undefined);
+  it('set refuses any key without a ttl, so nothing written over RPC lives forever', async () => {
+    await expect(controller.set({ key: 'k', value: 'v' })).rejects.toThrow(
+      'ttlSeconds is required for this key',
+    );
+    expect(redis.set).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -68,7 +69,9 @@ describe('RedisRpcController', () => {
   it('set propagates write failures instead of replying ok', async () => {
     redis.set.mockRejectedValue(new Error('READONLY'));
 
-    await expect(controller.set({ key: 'k', value: 'v' })).rejects.toThrow('READONLY');
+    await expect(controller.set({ key: 'k', value: 'v', ttlSeconds: 60 })).rejects.toThrow(
+      'READONLY',
+    );
   });
 
   it('del spreads the key list into RedisService.del', async () => {

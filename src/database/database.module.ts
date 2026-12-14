@@ -1,4 +1,4 @@
-import { Global, Logger, Module } from '@nestjs/common';
+import { Global, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -12,6 +12,8 @@ const tables = Object.fromEntries(
 );
 
 export const DRIZZLE = 'DRIZZLE';
+
+let activeClient: postgres.Sql | undefined;
 export const DATABASE_ENVS = [
   'POSTGRES_HOST',
   'POSTGRES_PORT',
@@ -60,7 +62,12 @@ export const DATABASE_ENVS = [
           }
         })();
 
-        const client = postgres(connectionString);
+        // Bounded pool; SSL follows the connection string (e.g. `?sslmode=require`).
+        const client = postgres(connectionString, {
+          max: Number(configService.get<string>('POSTGRES_POOL_MAX')) || 10,
+          idle_timeout: 30,
+          connect_timeout: 10,
+        });
 
         const MAX_RETRIES = 3;
         const RETRY_DELAY_MS = 2000;
@@ -69,6 +76,7 @@ export const DATABASE_ENVS = [
           try {
             await client`SELECT 1`;
             logger.log('✅ PostgreSQL connected.');
+            activeClient = client;
             return drizzle(client, { schema: tables });
           } catch (error) {
             logger.warn(
@@ -97,4 +105,11 @@ export const DATABASE_ENVS = [
   ],
   exports: [DRIZZLE],
 })
-export class DatabaseModule {}
+export class DatabaseModule implements OnApplicationShutdown {
+  /** Drains the pool on SIGTERM (enableShutdownHooks), so Railway redeploys close connections. */
+  async onApplicationShutdown(): Promise<void> {
+    const client = activeClient;
+    activeClient = undefined;
+    await client?.end({ timeout: 5 });
+  }
+}
