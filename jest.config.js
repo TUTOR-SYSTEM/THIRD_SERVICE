@@ -29,6 +29,10 @@ module.exports = {
   collectCoverageFrom: ['src/**/*.(t|j)s', '!src/**/interface.ts', '!src/packages/interfaces/**'],
   coverageDirectory: './coverage',
   coverageProvider: 'v8',
+  // Project convention: at least 80% coverage. Enforced on `jest --coverage` (test:cov / test:ci).
+  coverageThreshold: {
+    global: { statements: 80, branches: 80, functions: 80, lines: 80 },
+  },
   testEnvironment: 'node',
   moduleNameMapper: {
     '^@packages/(.*)$': '<rootDir>/src/packages/$1',

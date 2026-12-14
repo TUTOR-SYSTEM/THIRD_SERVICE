@@ -133,9 +133,9 @@ export class EmailService {
 
     return this.sendMail({
       to: params.to,
-      subject: 'Verify your email address',
-      html: `<p>Hi ${escapeHtml(params.displayName)},</p><p>Thanks for signing up. Please confirm that this email address belongs to you by clicking the link below:</p><p><a href="${escapeHtml(verifyUrl)}">${escapeHtml(verifyUrl)}</a></p><p>This link expires in 24 hours. If you didn't create an account, you can ignore this email.</p>`,
-      text: `Hi ${params.displayName}, verify your email here: ${verifyUrl} (expires in 24 hours)`,
+      subject: 'Xác nhận địa chỉ email của bạn',
+      html: `<p>Xin chào ${escapeHtml(params.displayName)},</p><p>Cảm ơn bạn đã đăng ký. Vui lòng bấm vào đường dẫn dưới đây để xác nhận email này là của bạn:</p><p><a href="${escapeHtml(verifyUrl)}">${escapeHtml(verifyUrl)}</a></p><p>Đường dẫn có hiệu lực trong 24 giờ. Nếu bạn không tạo tài khoản, hãy bỏ qua email này.</p>`,
+      text: `Xin chào ${params.displayName}, xác nhận email của bạn tại: ${verifyUrl} (hiệu lực trong 24 giờ)`,
     });
   }
 
@@ -151,7 +151,8 @@ export class EmailService {
 
       return { id: info.messageId };
     } catch (error) {
-      this.logger.error('Failed to send mail', error);
+      // Nest's logger.error(message, stack): passing the error object made it the "stack" string.
+      this.logger.error('Failed to send mail', (error as Error)?.stack);
 
       throw error;
     }

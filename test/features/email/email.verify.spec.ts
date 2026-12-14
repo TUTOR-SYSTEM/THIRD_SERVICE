@@ -44,7 +44,7 @@ describe('EmailService.sendVerifyEmail', () => {
     const payload = sendMock.mock.calls[0][0];
     expect(payload.from).toBe('Tutor <noreply@tutor.dev>');
     expect(payload.to).toBe('new@x.dev');
-    expect(payload.subject).toBe('Verify your email address');
+    expect(payload.subject).toBe('Xác nhận địa chỉ email của bạn');
   });
 
   it('builds the verify link on /verify-email with a URL-encoded token, in both html and text', async () => {
@@ -79,8 +79,8 @@ describe('EmailService.sendVerifyEmail', () => {
     await service.sendVerifyEmail({ to: 'a@b.c', verifyToken: 't', displayName: 'A' });
 
     const { html, text } = sendMock.mock.calls[0][0];
-    expect(html).toContain('expires in 24 hours');
-    expect(text).toContain('expires in 24 hours');
+    expect(html).toContain('hiệu lực trong 24 giờ');
+    expect(text).toContain('hiệu lực trong 24 giờ');
     expect(html).not.toContain('5 minutes');
   });
 

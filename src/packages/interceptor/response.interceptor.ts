@@ -26,6 +26,8 @@ export class ResponseInterceptor<T> implements NestInterceptor<T, ApiResponseInt
     return next.handle().pipe(
       map((data): ApiResponseInterface<T> => {
         return {
+          // Same envelope as errors (`success: false`), so clients can branch on one field.
+          success: true,
           statusCode: response.statusCode ?? 200,
           message,
           data,
