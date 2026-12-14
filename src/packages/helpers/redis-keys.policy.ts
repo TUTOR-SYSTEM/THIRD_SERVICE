@@ -24,6 +24,15 @@ export const SENSITIVE_KEY_PREFIXES: readonly string[] = [
   'ratelimit:',
   'upload-rate:',
   'mail-rate:',
+  // Counters and replay markers written by `user` (they are in INCR_ALLOWED_PREFIXES below).
+  // Without them here, an unsigned `redis.del`/`redis.set` on the queue could reset the
+  // reset-password / verify-email limits or wipe the actor replay markers.
+  'reset-password-email-attempts:',
+  'reset-password-email-window:',
+  'verify-email-resend-rate:',
+  'rpc-actor-replay:',
+  // rpcSig / identity-seal replay markers written by third itself (RpcReplayGuard).
+  'rpc-replay:',
 ];
 
 /** Read-only calls on these families need no signature (the gateway's session check reads them). */

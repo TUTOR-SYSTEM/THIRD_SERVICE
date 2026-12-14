@@ -7,21 +7,6 @@ import {
 } from '@packages/helpers/redis-keys.policy';
 import { DELETABLE_PREFIX_PATTERN, RedisService } from './redis.service';
 
-/** Key families that hold sessions / refresh hashes / reset tokens: must always carry a TTL. */
-const TTL_REQUIRED_PREFIXES = [
-  'session:',
-  'login-session:',
-  'reset-password:',
-  'reset-password-otp',
-  'refresh:',
-  'refresh-token:',
-  // Single-use email-verification tokens and revocation markers (F-32).
-  'verify-email:',
-  'revoked-',
-  // Brute-force counter written by user (F-32).
-  'current-password-attempts:',
-];
-
 const delByPrefixSchema = z.object({
   prefix: z
     .string({ message: 'prefix is required' })
@@ -94,12 +79,9 @@ export class RedisRpcController {
   // completes empty and `RmqProducer.send()` treats it as a failure.
   @MessagePattern('redis.set')
   async set(@Payload() payload: { key: string; value: string; ttlSeconds?: number }) {
-    const lowered = String(payload?.key ?? '').toLowerCase();
-    if (
-      (payload?.ttlSeconds === undefined || payload?.ttlSeconds === null) &&
-      TTL_REQUIRED_PREFIXES.some((prefix) => lowered.startsWith(prefix))
-    ) {
-      // A session / refresh / reset key without TTL would never expire.
+    // Every key written over RPC must expire: a key without TTL lives forever, so an unsigned
+    // publisher could fill Redis with non-sensitive keys (memory DoS). All callers already send one.
+    if (payload?.ttlSeconds === undefined || payload?.ttlSeconds === null) {
       throw new BadRequestException('ttlSeconds is required for this key');
     }
     await this.redisService.set(payload?.key, payload?.value, payload?.ttlSeconds);

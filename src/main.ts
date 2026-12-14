@@ -17,6 +17,7 @@ import { HttpExceptionFilter, RpcExceptionFilter } from '@packages/filters';
 import { RmqAckInterceptor, TraceContextInterceptor } from '@packages/interceptor';
 import { RpcIdentityInterceptor } from '@packages/interceptor/rpc-identity.interceptor';
 import { RpcSignatureInterceptor } from '@packages/interceptor/rpc-signature.interceptor';
+import { RedisService } from './features/redis/redis.service';
 import { resolveRabbitMqConnection } from '@packages/helpers/rmq-url.helper';
 import { assertRpcActorSecret } from '@packages/helpers/rpc-secret.helper';
 import {
@@ -110,10 +111,14 @@ async function bootstrap() {
   // Opens the correlationId/traceId/serviceName RequestContext for every @MessagePattern
   // handler — see [[rmq-rpc-plumbing]] memory.
   // Ack interceptor is outermost so it also sees failures raised by TraceContextInterceptor.
+  // Replay guard: each rpcSig / identity seal is honoured once (SET NX in Redis).
+  const redisService = app.get(RedisService);
+  const claimRpcToken = (key: string, ttlSeconds: number) =>
+    redisService.claimOnce(key, ttlSeconds);
   rmqMicroservice.useGlobalInterceptors(
     new RmqAckInterceptor(),
-    new RpcIdentityInterceptor(rpcActorSecret),
-    new RpcSignatureInterceptor(rpcActorSecret),
+    new RpcIdentityInterceptor(rpcActorSecret, claimRpcToken),
+    new RpcSignatureInterceptor(rpcActorSecret, claimRpcToken),
     new TraceContextInterceptor(),
   );
 
@@ -125,9 +130,7 @@ async function bootstrap() {
   if (swaggerEnabled) {
     const config = new DocumentBuilder()
       .setTitle('Third Service API')
-      .setDescription(
-        'API documentation for third-service (email, notifications, uploads, logs, redis)',
-      )
+      .setDescription('API documentation for third-service (email, notifications, uploads, redis)')
       .setVersion('1.0')
       .addBearerAuth(
         {
@@ -142,7 +145,6 @@ async function bootstrap() {
       .addTag('Email')
       .addTag('Notifications')
       .addTag('Upload')
-      .addTag('Logs')
       .addTag('Health')
       .addTag('Redis')
       .build();
