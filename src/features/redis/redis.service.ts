@@ -222,6 +222,16 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * SET key NX EX ttl: true when this call created the key, false when it already existed.
+   * Used by the RPC replay guard, so a signed message is honoured only once.
+   */
+  async claimOnce(key: string, ttlSeconds: number): Promise<boolean> {
+    const safeKey = this.requireKey(key);
+    const result = await this.client.set(safeKey, '1', 'EX', Math.ceil(ttlSeconds), 'NX');
+    return result === 'OK';
+  }
+
+  /**
    * Atomic read-and-delete (GETDEL): returns the value and removes the key in one step, so two
    * concurrent callers can never both read the same single-use token.
    */
