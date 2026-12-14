@@ -20,6 +20,7 @@ import type { JwtUserRole } from '@packages/helpers';
 import { resolveJwtAccessSecret } from '../configs/jwt-sign.config';
 import { users } from '../../database/schema';
 import { RedisService } from '../../features/redis/redis.service';
+import { ERROR_MESSAGES } from 'src/data/constants';
 
 /** Per-process cache of a successful session check (contract C1: at most 5s stale). */
 const SESSION_CACHE_TTL_MS = 5_000;
@@ -53,17 +54,18 @@ export function bearerToken(authorization: string | undefined): string | undefin
 const JWT_ROLES: readonly JwtUserRole[] = ['STUDENT', 'ADMIN', 'TUTOR', 'PARENT'];
 
 function parseJwtUserRole(value: unknown): JwtUserRole {
-  if (typeof value != 'string') throw new UnauthorizedException('Check role user failed ...');
+  if (typeof value != 'string')
+    throw new UnauthorizedException(ERROR_MESSAGES.CHECK_ROLE_USER_FAILED);
   if (typeof value === 'string' && (JWT_ROLES as readonly string[]).includes(value)) {
     return value as JwtUserRole;
   }
   // An unknown role claim is rejected, never silently downgraded.
-  throw new UnauthorizedException('Unauthorized ...');
+  throw new UnauthorizedException(ERROR_MESSAGES.UNAUTHORIZED);
 }
 
 function parseAccessPayload(decoded: unknown): JwtGuardUser {
   if (typeof decoded !== 'object' || decoded === null) {
-    throw new UnauthorizedException('Unauthorized ...');
+    throw new UnauthorizedException(ERROR_MESSAGES.UNAUTHORIZED);
   }
   const o = decoded as Record<string, unknown>;
   if (
@@ -73,7 +75,7 @@ function parseAccessPayload(decoded: unknown): JwtGuardUser {
     typeof o.sid !== 'string' ||
     o.sid.length === 0
   ) {
-    throw new UnauthorizedException('Unauthorized ...');
+    throw new UnauthorizedException(ERROR_MESSAGES.UNAUTHORIZED);
   }
   return {
     id: o.sub,
@@ -170,7 +172,7 @@ export class JwtAuthGuard implements CanActivate {
     const token = bearerToken(request.headers.authorization);
 
     if (!token) {
-      throw new UnauthorizedException('Unauthorized ...');
+      throw new UnauthorizedException(ERROR_MESSAGES.UNAUTHORIZED);
     }
 
     const accessSecret = resolveJwtAccessSecret(this.configService);
@@ -179,9 +181,11 @@ export class JwtAuthGuard implements CanActivate {
     try {
       decoded = this.jwtService.verify(token, {
         secret: accessSecret,
+        // Pin the algorithm user-service signs with, so a token can never pick its own.
+        algorithms: ['HS256'],
       });
     } catch {
-      throw new UnauthorizedException('Unauthorized ...');
+      throw new UnauthorizedException(ERROR_MESSAGES.UNAUTHORIZED);
     }
 
     const payload = parseAccessPayload(decoded);
@@ -193,7 +197,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     if (!(await this.sessionExists(payload.id, payload.sid))) {
-      throw new UnauthorizedException('Unauthorized ...');
+      throw new UnauthorizedException(ERROR_MESSAGES.UNAUTHORIZED);
     }
 
     const rows = await this.db
@@ -204,7 +208,7 @@ export class JwtAuthGuard implements CanActivate {
 
     // Role comes from the DB too: a demoted/changed user is refused even with a still-valid token.
     if (rows.length === 0 || !rows[0].isActive || rows[0].role !== payload.role) {
-      throw new UnauthorizedException('Unauthorized ...');
+      throw new UnauthorizedException(ERROR_MESSAGES.UNAUTHORIZED);
     }
 
     this.rememberValid(cacheKey);

@@ -62,7 +62,7 @@ export class UploadController {
   ): Promise<UploadResponse> {
     this.uploadService.assertUploaderRole(user.role);
     await this.uploadService.consumeUploadQuota(user.id, 1);
-    return this.uploadService.upload(file, 'uploads', user.id);
+    return this.uploadService.upload(file, this.uploadService.folderFor(user.role), user.id);
   }
 
   @Post('uploadMultiple')
@@ -89,7 +89,11 @@ export class UploadController {
   ): Promise<UploadResponse[]> {
     this.uploadService.assertUploaderRole(user.role);
     await this.uploadService.consumeUploadQuota(user.id, files?.length ?? 0);
-    return this.uploadService.uploadMultiple(files, 'uploads', user.id);
+    return this.uploadService.uploadMultiple(
+      files,
+      this.uploadService.folderFor(user.role),
+      user.id,
+    );
   }
 
   @Get('download')
