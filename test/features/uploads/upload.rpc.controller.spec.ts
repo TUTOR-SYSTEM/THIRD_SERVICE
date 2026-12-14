@@ -16,6 +16,7 @@ describe('UploadRpcController', () => {
     delete: jest.fn(),
     // Pure role check (uses no instance state), so the real implementation is safe to reuse.
     assertUploaderRole: UploadService.prototype.assertUploaderRole,
+    folderFor: UploadService.prototype.folderFor,
     consumeUploadQuota: jest.fn().mockResolvedValue(undefined),
   };
   const controller = new UploadRpcController(service as unknown as UploadService);
@@ -143,5 +144,35 @@ describe('UploadRpcController', () => {
       ForbiddenException,
     );
     expect(service.delete).not.toHaveBeenCalled();
+  });
+
+  describe('file payload validation (Zod)', () => {
+    it.each([
+      ['a non-string mimetype', { ...rpcFile('a.txt', [1]), mimetype: 42 }],
+      ['a missing file name', { ...rpcFile('a.txt', [1]), originalname: undefined }],
+      ['a non-string file name', { ...rpcFile('a.txt', [1]), originalname: ['a'] }],
+      ['no buffer at all', { ...rpcFile('a.txt', [1]), buffer: undefined }],
+      ['bytes outside 0-255 in the legacy form', rpcFile('a.txt', [256])],
+    ])('replies 400 (not 500) for %s', async (_label, file) => {
+      await expect(controller.upload({ file: file as never, ...TUTOR })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(service.upload).not.toHaveBeenCalled();
+    });
+
+    it('refuses an oversized legacy byte array before decoding it', async () => {
+      const big = { ...rpcFile('a.txt', [1]), buffer: { type: 'Buffer', data: { length: 0 } } };
+      big.buffer.data = new Array(10 * 1024 * 1024 + 1).fill(0) as never;
+      await expect(controller.upload({ file: big as never, ...TUTOR })).rejects.toThrow(
+        'File exceeds',
+      );
+    });
+
+    it('accepts a file whose mimetype is omitted', async () => {
+      service.upload.mockResolvedValue({ key: 'k' });
+      const { mimetype: _m, ...noMime } = rpcFile('a.txt', [97]);
+      await controller.upload({ file: noMime as never, ...TUTOR });
+      expect(service.upload.mock.calls[0][0].mimetype).toBe('');
+    });
   });
 });

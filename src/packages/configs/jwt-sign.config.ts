@@ -46,12 +46,3 @@ export function getJwtTokensConfig(configService: ConfigService): JwtTokensConfi
     refreshExpiresIn,
   };
 }
-
-/** Default Nest `JwtModule` — used as defaults; access/refresh still pass explicit options when signing. */
-export function getJwtModuleOptionsFromConfig(configService: ConfigService) {
-  const { accessSecret, accessExpiresIn } = getJwtTokensConfig(configService);
-  return {
-    secret: accessSecret,
-    signOptions: { expiresIn: accessExpiresIn },
-  };
-}

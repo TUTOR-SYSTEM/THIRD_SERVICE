@@ -38,6 +38,7 @@ const PARENT = { id: 'par-1', role: 'PARENT', email: 'p@x.y', typ: 'access', sid
 describe('UploadController (HTTP)', () => {
   const service = {
     assertUploaderRole: UploadService.prototype.assertUploaderRole,
+    folderFor: UploadService.prototype.folderFor,
     consumeUploadQuota: jest.fn().mockResolvedValue(undefined),
     upload: jest.fn(),
     uploadMultiple: jest.fn(),
@@ -75,6 +76,17 @@ describe('UploadController (HTTP)', () => {
 
     await expect(controller.upload(TUTOR, file)).resolves.toEqual({ key: 'k' });
     expect(service.upload).toHaveBeenCalledWith(file, 'uploads', 'tutor-1');
+  });
+
+  it('stores a STUDENT upload under submissions/, like the RPC path', async () => {
+    const file = { originalname: 'b.pdf', buffer: Buffer.from('x') } as never;
+    service.upload.mockResolvedValue({ key: 'k' });
+    service.uploadMultiple.mockResolvedValue([{ key: 'k' }]);
+
+    await controller.upload(STUDENT, file);
+    expect(service.upload).toHaveBeenCalledWith(file, 'submissions', 'stu-1');
+    await controller.uploadMultiple(STUDENT, [file]);
+    expect(service.uploadMultiple).toHaveBeenCalledWith([file], 'submissions', 'stu-1');
   });
 
   it('upload refuses a PARENT before any bytes are stored', async () => {

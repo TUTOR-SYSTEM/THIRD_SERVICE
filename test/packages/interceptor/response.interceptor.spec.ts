@@ -29,6 +29,7 @@ describe('ResponseInterceptor', () => {
     const body = await lastValueFrom(interceptor.intercept(ctx, next));
 
     expect(body).toEqual({
+      success: true,
       statusCode: 201,
       message: translateMessage(SUCCESS_TRANSLATIONS, 'Created', 'en'),
       data: { id: 1 },
