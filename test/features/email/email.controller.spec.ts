@@ -2,7 +2,6 @@ import { EmailController } from 'src/features/email/email.controller';
 import { EmailService } from 'src/features/email/email.service';
 import { EmailRpcController } from 'src/features/email/email.rpc.controller';
 import { IS_PUBLIC_KEY } from '@packages/decorators/public.decorator';
-import { ROLES_KEY } from '@packages/decorators/roles.decorator';
 import { Reflector } from '@nestjs/core';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { AdminRoleGuard } from '@packages/guards';

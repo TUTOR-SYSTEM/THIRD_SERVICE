@@ -85,11 +85,14 @@ describe('JwtAuthGuard', () => {
 
   it('verifies with JWT_ACCESS_SECRET, falls back to JWT_SECRET, and throws when neither is set', async () => {
     await guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx);
-    expect(jwt.verify).toHaveBeenLastCalledWith('t', { secret: 'access-secret' });
+    expect(jwt.verify).toHaveBeenLastCalledWith('t', {
+      secret: 'access-secret',
+      algorithms: ['HS256'],
+    });
 
     config.get.mockImplementation((key: string) => (key === 'JWT_SECRET' ? 'legacy' : undefined));
     await guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx);
-    expect(jwt.verify).toHaveBeenLastCalledWith('t', { secret: 'legacy' });
+    expect(jwt.verify).toHaveBeenLastCalledWith('t', { secret: 'legacy', algorithms: ['HS256'] });
 
     // No built-in fallback: a public constant would let anyone mint a valid ADMIN token.
     config.get.mockReturnValue(undefined);

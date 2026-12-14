@@ -1,12 +1,4 @@
 /**
- * Narrow contract for signing — `JwtService` from `@nestjs/jwt` satisfies this structurally
- * and avoids type-resolution noise from recommended-type-checked ESLint in some setups.
- */
-export type JwtSignContract = {
-  signAsync: (payload: object, options: { secret: string; expiresIn: number }) => Promise<string>;
-};
-
-/**
  * TTL mặc định (giây). Ghi đè bằng env:
  * - `JWT_ACCESS_EXPIRES_SECONDS` (mặc định 3 giờ)
  * - `JWT_REFRESH_EXPIRES_SECONDS` (mặc định 7 ngày)
@@ -44,27 +36,3 @@ export type JwtTokensConfig = {
   refreshSecret: string;
   refreshExpiresIn: number;
 };
-
-export async function signAccessToken(
-  jwtService: JwtSignContract,
-  payload: Pick<JwtAccessPayload, 'sub' | 'email' | 'role'>,
-  config: JwtTokensConfig,
-): Promise<string> {
-  const body: JwtAccessPayload = { ...payload, typ: 'access' };
-  return jwtService.signAsync(body, {
-    secret: config.accessSecret,
-    expiresIn: config.accessExpiresIn,
-  });
-}
-
-export async function signRefreshToken(
-  jwtService: JwtSignContract,
-  payload: Pick<JwtRefreshPayload, 'sub' | 'email'>,
-  config: JwtTokensConfig,
-): Promise<string> {
-  const body: JwtRefreshPayload = { ...payload, typ: 'refresh' };
-  return jwtService.signAsync(body, {
-    secret: config.refreshSecret,
-    expiresIn: config.refreshExpiresIn,
-  });
-}
