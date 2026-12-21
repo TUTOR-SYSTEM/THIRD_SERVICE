@@ -19,7 +19,7 @@ import { RpcIdentityInterceptor } from '@packages/interceptor/rpc-identity.inter
 import { RpcSignatureInterceptor } from '@packages/interceptor/rpc-signature.interceptor';
 import { RedisService } from './features/redis/redis.service';
 import { resolveRabbitMqConnection } from '@packages/helpers/rmq-url.helper';
-import { assertRpcActorSecret } from '@packages/helpers/rpc-secret.helper';
+import { assertRpcKeys } from '@packages/helpers/rpc-keys.helper';
 import {
   assertDeadLetterTopologySafe,
   deadLetterPolicyCommand,
@@ -30,9 +30,8 @@ import {
 
 async function bootstrap() {
   // third-service verifies the user identity gateway/tutor seal on RPC: the secret is required.
-  // F-27: refuse weak material at boot. The secret is still shared by all four services, so any
-  // holder can impersonate the others — per-service keys are the long-term fix (see report F-27).
-  const rpcActorSecret = assertRpcActorSecret(process.env.RPC_ACTOR_SECRET);
+  // F-27: one key per service pair (RPC_KEY_*), each at least 32 chars; refuse weak or missing keys at boot.
+  const rpcKeys = assertRpcKeys('third');
   // Broker settings come from RABBITMQ_USER/PASSWORD/PORT/HOST/VHOST in .env (RABBITMQ_URL only as fallback).
   const rabbitMq = resolveRabbitMqConnection();
   if (!rabbitMq) {
@@ -117,8 +116,8 @@ async function bootstrap() {
     redisService.claimOnce(key, ttlSeconds);
   rmqMicroservice.useGlobalInterceptors(
     new RmqAckInterceptor(),
-    new RpcIdentityInterceptor(rpcActorSecret, claimRpcToken),
-    new RpcSignatureInterceptor(rpcActorSecret, claimRpcToken),
+    new RpcIdentityInterceptor(rpcKeys, claimRpcToken),
+    new RpcSignatureInterceptor(rpcKeys, claimRpcToken),
     new TraceContextInterceptor(),
   );
 
