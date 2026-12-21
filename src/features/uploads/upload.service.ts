@@ -271,6 +271,13 @@ export class UploadService implements OnModuleInit {
     }
   }
 
+  /** Owner recorded at upload time, or null when the object has none (S9: read by tutor-service). */
+  async ownerOf(key: string): Promise<string | null> {
+    this.assertValidKey(key);
+    const head = await this.headObject(key);
+    return head.Metadata?.[OWNER_METADATA_KEY] ?? null;
+  }
+
   async assertDownloadable(
     key: string,
     actor: UploadActor,
