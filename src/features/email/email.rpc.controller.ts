@@ -49,8 +49,13 @@ const accountExistsPayloadSchema = z.object({
   displayName: z.string().max(200).nullish(),
 });
 
+const parentLinkedPayloadSchema = accountExistsPayloadSchema.extend({
+  // jti of the one-time set-password link stored by `user` (parent-setup:<jti>, 7 days).
+  setupToken: z.string().uuid().max(64),
+});
+
 /** Mails per recipient per hour, by kind (report F-07). Keys hold a digest of the address only. */
-const MAIL_RATE_PER_HOUR = { otp: 5, verify: 10, account: 20, exists: 5 } as const;
+const MAIL_RATE_PER_HOUR = { otp: 5, verify: 10, account: 20, exists: 5, parent: 5 } as const;
 const HOUR_SECONDS = 3600;
 
 /**
@@ -109,6 +114,21 @@ export class EmailRpcController {
       to: payload.to,
       email: payload.email,
       displayName: payload.displayName ?? '',
+    });
+  }
+
+  /** S5: a parent account was created for this address; the mail carries no password. */
+  @MessagePattern('email.sendParentLinked')
+  async sendParentLinked(
+    @Payload(new ZodValidationPipe(parentLinkedPayloadSchema))
+    payload: z.infer<typeof parentLinkedPayloadSchema>,
+  ) {
+    await this.limitRecipient('parent', payload.to);
+    return this.emailService.sendParentLinkedMail({
+      to: payload.to,
+      email: payload.email,
+      displayName: payload.displayName ?? '',
+      setupToken: payload.setupToken,
     });
   }
 

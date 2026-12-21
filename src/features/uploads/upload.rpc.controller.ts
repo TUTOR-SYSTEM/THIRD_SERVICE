@@ -107,6 +107,15 @@ export class UploadRpcController {
   }
 
   /**
+   * Read-only owner lookup for tutor-service's attach check (S9). Replies `{ owner }`, owner null when
+   * the object has no owner metadata. A missing object is a 404 from the head call.
+   */
+  @MessagePattern('upload.owner')
+  async owner(@Payload() payload: { key: string }) {
+    return { owner: await this.uploadService.ownerOf(payload?.key) };
+  }
+
+  /**
    * ADMIN only over RPC. The gateway forwards the
    * caller's `role`; a missing or non-ADMIN role is rejected (fail closed). Replies `{ ok, key }`
    * so the caller never sees an empty reply after a successful delete.

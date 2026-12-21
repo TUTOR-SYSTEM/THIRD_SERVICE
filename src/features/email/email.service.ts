@@ -6,6 +6,7 @@ import { SendMailOptions } from '@packages/interfaces';
 import { renderPasswordResetOtpEmail } from './templates/password-reset-otp.template';
 import { renderAccountCreatedEmail } from './templates/account-created.template';
 import { renderAccountExistsEmail } from './templates/account-exists.template';
+import { renderParentLinkedEmail } from './templates/parent-linked.template';
 import { resolvePasswordResetUrlBase } from './email-url-base';
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -106,6 +107,31 @@ export class EmailService {
     return this.sendMail({
       to: params.to,
       subject: 'Tài khoản của bạn đã được tạo',
+      html,
+      text,
+    });
+  }
+
+  /**
+   * Tells the owner of an address that a parent account was created for it (S5) and links to the
+   * one-time page where they choose their password. The mail never contains a password.
+   */
+  async sendParentLinkedMail(params: {
+    to: string;
+    displayName: string;
+    email: string;
+    setupToken: string;
+  }) {
+    const setupUrl = `${this.resetPasswordUrlBase}/setup-password?token=${encodeURIComponent(params.setupToken)}`;
+    const { html, text } = renderParentLinkedEmail({
+      displayName: params.displayName,
+      email: params.email,
+      setupUrl,
+    });
+
+    return this.sendMail({
+      to: params.to,
+      subject: 'Bạn đã được thêm làm phụ huynh',
       html,
       text,
     });

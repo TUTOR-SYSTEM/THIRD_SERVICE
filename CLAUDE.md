@@ -230,12 +230,12 @@ Cross-service rules (RPC contract, shared conventions baseline) live one level u
 
 ## Automated Hooks
 
-Configured in `.claude/settings.json` (scripts in `.claude/hooks/`):
+Generic hooks are global, in `~/.claude/settings.json` (scripts in `~/.claude/hooks/`) and apply to
+every project: `guard.py` (asks before `git push`/delete commands) and `format-ts.mjs` (prettier +
+eslint `--fix` after Write|Edit). Do not duplicate them here.
 
-- **PreToolUse (Write|Edit)** → `guard-paths.mjs` asks before editing generated paths (third has
-  no local migrations; schema DDL lives in `../tutor/prisma`).
-- **PostToolUse (Write|Edit)** → `format-ts.mjs` runs prettier + eslint `--fix` on the
-  touched `.ts/.js` file.
+Project-specific, in `.claude/settings.json` (scripts in `.claude/hooks/`):
+
 - **Stop** → `review-skills.mjs` runs after each task that changed `src/`, and asks Claude to
   review/update `.claude/rules/**`, `.claude/skills/**`, `.claude/agents/**`, and memory
   (`MEMORY.md` + memory files) so they stay in sync with new or changed patterns/facts. Fires

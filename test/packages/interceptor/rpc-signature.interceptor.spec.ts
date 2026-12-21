@@ -74,7 +74,7 @@ describe('requiresRpcSignature policy', () => {
 });
 
 describe('RpcSignatureInterceptor', () => {
-  const interceptor = new RpcSignatureInterceptor(SECRET);
+  const interceptor = new RpcSignatureInterceptor([SECRET]);
   const otpSet = { key: 'reset-password-otp:u1', value: 'v', ttlSeconds: 300 };
 
   it('refuses an unsigned sensitive redis.set with a 403', async () => {
@@ -121,7 +121,7 @@ describe('RpcSignatureInterceptor', () => {
   });
 
   it('fails closed when the secret is empty', async () => {
-    const closed = new RpcSignatureInterceptor('');
+    const closed = new RpcSignatureInterceptor(['']);
     await expect(run(closed, 'email.test', undefined)).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
