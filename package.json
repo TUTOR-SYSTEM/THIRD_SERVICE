@@ -33,12 +33,12 @@
     "db:seed:dashboard": "bun scripts/seed-dashboard.ts",
     "db:seed:curriculum-demo": "bun scripts/seed-curriculum-demo.ts",
     "env:check": "node scripts/check-env.mjs",
-    "compose:up": "node scripts/check-env.mjs --env-file docker.env && docker compose --env-file docker.env up -d",
+    "compose:up": "node scripts/check-env.mjs docker.env && docker compose --env-file docker.env up -d",
     "compose:down": "docker compose --env-file docker.env down",
-    "compose:recreate": "node scripts/check-env.mjs --env-file docker.env && docker compose --env-file docker.env up -d --force-recreate",
-    "podman:up": "node scripts/check-env.mjs --env-file docker.env && podman compose --env-file docker.env up -d",
+    "compose:recreate": "node scripts/check-env.mjs docker.env && docker compose --env-file docker.env up -d --force-recreate",
+    "podman:up": "node scripts/check-env.mjs docker.env && podman compose --env-file docker.env up -d",
     "podman:down": "podman compose --env-file docker.env down",
-    "podman:recreate": "node scripts/check-env.mjs --env-file docker.env && podman compose --env-file docker.env up -d --force-recreate",
+    "podman:recreate": "node scripts/check-env.mjs docker.env && podman compose --env-file docker.env up -d --force-recreate",
     "podman:logs": "podman compose logs -f postgres"
   },
   "overrides": {

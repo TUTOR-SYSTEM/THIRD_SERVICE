@@ -56,7 +56,7 @@ describe('RpcSignatureInterceptor replay guard', () => {
 
   it('honours a signed message once and refuses the same signature again (403)', async () => {
     const claim = memoryClaim();
-    const interceptor = new RpcSignatureInterceptor(SECRET, claim);
+    const interceptor = new RpcSignatureInterceptor([SECRET], claim);
     const signed = message();
 
     await expect(
@@ -74,7 +74,7 @@ describe('RpcSignatureInterceptor replay guard', () => {
 
   it('does not touch the replay store for messages that need no signature', async () => {
     const claim = memoryClaim();
-    const interceptor = new RpcSignatureInterceptor(SECRET, claim);
+    const interceptor = new RpcSignatureInterceptor([SECRET], claim);
     await expect(
       lastValueFrom(interceptor.intercept(ctx('redis.get', { key: 'cache:x' }), handler())),
     ).resolves.toBe('handled');
@@ -82,7 +82,7 @@ describe('RpcSignatureInterceptor replay guard', () => {
   });
 
   it('fails closed when the replay store is unavailable', async () => {
-    const interceptor = new RpcSignatureInterceptor(SECRET, () =>
+    const interceptor = new RpcSignatureInterceptor([SECRET], () =>
       Promise.reject(new Error('ECONNREFUSED')),
     );
     await expect(
@@ -92,7 +92,7 @@ describe('RpcSignatureInterceptor replay guard', () => {
 
   it('checks the signature before claiming, so a forged message burns no marker', async () => {
     const claim = memoryClaim();
-    const interceptor = new RpcSignatureInterceptor(SECRET, claim);
+    const interceptor = new RpcSignatureInterceptor([SECRET], claim);
     const forged = { ...message(), rpcSig: 'f'.repeat(64) };
     expect(() => interceptor.intercept(ctx('redis.del', forged), handler())).toThrow(
       new ForbiddenException('FORBIDDEN_RPC_SIGNATURE'),
@@ -104,7 +104,7 @@ describe('RpcSignatureInterceptor replay guard', () => {
 describe('RpcIdentityInterceptor replay guard', () => {
   it('honours a sealed message once and refuses the same seal again (403)', async () => {
     const claim = memoryClaim();
-    const interceptor = new RpcIdentityInterceptor(SECRET, claim);
+    const interceptor = new RpcIdentityInterceptor([SECRET], claim);
     const sealed = sealRpcIdentity(
       { userId: 'u1', role: 'TUTOR', title: 'x' },
       'notification.create',
@@ -122,7 +122,7 @@ describe('RpcIdentityInterceptor replay guard', () => {
 
   it('still passes messages without identity straight through', async () => {
     const claim = memoryClaim();
-    const interceptor = new RpcIdentityInterceptor(SECRET, claim);
+    const interceptor = new RpcIdentityInterceptor([SECRET], claim);
     await expect(
       lastValueFrom(interceptor.intercept(ctx('redis.get', { key: 'x' }), handler())),
     ).resolves.toBe('handled');

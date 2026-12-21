@@ -8,11 +8,11 @@
  * Cách dùng:
  *   node scripts/check-env.mjs                      # kiểm tra ./docker.env (file env của compose)
  *   node scripts/check-env.mjs .env                 # kiểm tra file khác
- *   node scripts/check-env.mjs --env-file docker.env
+ *   node scripts/check-env.mjs docker.env   (dùng tham số vị trí: Node tự bắt cờ --env-file)
  *
  * Nội dung kiểm tra (bám sát các điểm thực sự gây lỗi trong repo):
  *   - Nội suy của docker-compose.yml: REDIS_PASSWORD, POSTGRES_DB/USER/PASSWORD, RABBITMQ_USER/PASSWORD
- *   - main.ts: RPC_ACTOR_SECRET (>= 32 ký tự) và các thành phần RabbitMQ
+ *   - main.ts: khoá RPC theo cặp RPC_KEY_* (>= 32 ký tự) và các thành phần RabbitMQ
  *   - Constructor EmailService: SMTP_HOST, MAIL_FROM, SMTP_USER/SMTP_PASS phải đi theo cặp
  *   - getJwtTokensConfig(): JWT_ACCESS_SECRET (hoặc JWT_SECRET)
  *   - Chỉ trong production: PASSWORD_RESET_URL_BASE phải là URL https công khai
@@ -36,7 +36,6 @@ const REQUIRED = [
   ['POSTGRES_PASSWORD', 'docker-compose.yml dựng DATABASE_URL từ biến này'],
   ['RABBITMQ_USER', 'compose nội suy biến này; broker đăng nhập bằng credential này'],
   ['RABBITMQ_PASSWORD', 'compose nội suy biến này; mật khẩu phải đi kèm RABBITMQ_USER'],
-  ['RPC_ACTOR_SECRET', 'main.ts từ chối khởi động nếu thiếu secret chia sẻ >= 32 ký tự'],
   ['SMTP_HOST', 'EmailService ném lỗi ngay khi khởi tạo nếu thiếu biến này'],
   ['MAIL_FROM', 'EmailService ném lỗi ngay khi khởi tạo nếu thiếu biến này'],
 ];
@@ -168,12 +167,16 @@ function main() {
   }
 
   // ── Kiểm tra định dạng/giá trị ───────────────────────────────────────────
-  const rpcActorSecret = get('RPC_ACTOR_SECRET');
-  if (rpcActorSecret && rpcActorSecret.length < MIN_SECRET_LENGTH) {
-    error(
-      'RPC_ACTOR_SECRET',
-      `quá ngắn (${rpcActorSecret.length} ký tự, cần >= ${MIN_SECRET_LENGTH})`,
-    );
+  // F-27: third verifies the keys of its three pairs; RPC_ACTOR_SECRET is only the rollout fallback.
+  const RPC_KEYS = ['RPC_KEY_GATEWAY_THIRD', 'RPC_KEY_TUTOR_THIRD', 'RPC_KEY_THIRD_USER', 'RPC_ACTOR_SECRET'];
+  if (!RPC_KEYS.some((key) => get(key))) {
+    error('RPC_KEY_GATEWAY_THIRD', 'cần ít nhất một khoá RPC (main.ts từ chối khởi động nếu thiếu)');
+  }
+  for (const key of RPC_KEYS) {
+    const value = get(key);
+    if (value && value.length < MIN_SECRET_LENGTH) {
+      error(key, `quá ngắn (${value.length} ký tự, cần >= ${MIN_SECRET_LENGTH})`);
+    }
   }
   if (jwtAccessSecret && jwtAccessSecret.length < MIN_SECRET_LENGTH) {
     warn('JWT_ACCESS_SECRET', `ngắn hơn ${MIN_SECRET_LENGTH} ký tự — nên dùng secret dài hơn`);
@@ -229,6 +232,9 @@ function main() {
       ...REQUIRED.map(([key]) => key),
       'JWT_ACCESS_SECRET',
       'JWT_SECRET',
+      'RPC_KEY_GATEWAY_THIRD',
+      'RPC_KEY_TUTOR_THIRD',
+      'RPC_KEY_THIRD_USER',
       'PASSWORD_RESET_URL_BASE',
     ];
     for (const key of placeholderKeys) {

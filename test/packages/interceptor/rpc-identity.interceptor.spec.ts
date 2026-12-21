@@ -23,7 +23,7 @@ const next = (seen: { data?: unknown }): CallHandler => ({
 });
 
 describe('RpcIdentityInterceptor', () => {
-  const interceptor = new RpcIdentityInterceptor(SECRET);
+  const interceptor = new RpcIdentityInterceptor([SECRET]);
 
   it('passes a sealed message and strips the seal before the handler', async () => {
     const sealed = sealRpcIdentity({ userId: 'u1', role: 'TUTOR' }, 'class.getAll', SECRET);

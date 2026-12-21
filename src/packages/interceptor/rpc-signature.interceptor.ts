@@ -24,7 +24,7 @@ import {
 @Injectable()
 export class RpcSignatureInterceptor implements NestInterceptor {
   constructor(
-    private readonly secret: string,
+    private readonly secrets: string[],
     private readonly claim?: RpcReplayClaim,
   ) {}
 
@@ -37,7 +37,7 @@ export class RpcSignatureInterceptor implements NestInterceptor {
       stripRpcSignature(data);
       return next.handle();
     }
-    if (!verifyRpcSignature(pattern, data, this.secret)) {
+    if (!this.secrets.some((secret) => verifyRpcSignature(pattern, data, secret))) {
       throw new ForbiddenException('FORBIDDEN_RPC_SIGNATURE');
     }
     const sig = (data as { rpcSig: string }).rpcSig;

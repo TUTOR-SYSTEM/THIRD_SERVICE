@@ -31,6 +31,10 @@ export const SENSITIVE_KEY_PREFIXES: readonly string[] = [
   'reset-password-email-window:',
   'verify-email-resend-rate:',
   'rpc-actor-replay:',
+  // S5: per-actor budget of parent-email lookups in student create/update (written by `user`).
+  'student-create-rate:',
+  // One-time parent "set your password" links written by `user` (S5 follow-up).
+  'parent-setup:',
   // rpcSig / identity-seal replay markers written by third itself (RpcReplayGuard).
   'rpc-replay:',
 ];
@@ -63,6 +67,8 @@ export const INCR_ALLOWED_PREFIXES: readonly string[] = [
   'reset-password-email-attempts:',
   'reset-password-email-window:',
   'verify-email-resend-rate:',
+  // S5: per-actor parent-email lookup budget (written by `user`, see student.service).
+  'student-create-rate:',
 ];
 
 function hasPrefix(key: unknown, prefixes: readonly string[]): boolean {
