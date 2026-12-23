@@ -72,6 +72,58 @@ describe('Redis caps (report F-11)', () => {
     expect(client.eval).toHaveBeenCalledTimes(3);
   });
 
+  describe('incrAndSet (forgot-password)', () => {
+    const counter = { key: 'forgot-password-rate:a', windowSeconds: 3600, max: 10 };
+    const entry = { key: 'reset-password:request:k', value: 'v', ttlSeconds: 60 };
+
+    it('counts and writes in one script call', async () => {
+      const { svc, client } = makeService();
+      client.eval.mockResolvedValue(2);
+      await expect(
+        svc.incrAndSet(counter, [
+          entry,
+          { key: 'reset-password-otp:u', value: 'w', ttlSeconds: 5 },
+        ]),
+      ).resolves.toBe(2);
+      expect(client.eval).toHaveBeenCalledTimes(1);
+      expect(client.eval.mock.calls[0].slice(1)).toEqual([
+        3,
+        counter.key,
+        entry.key,
+        'reset-password-otp:u',
+        3600,
+        10,
+        'v',
+        60,
+        'w',
+        5,
+      ]);
+    });
+
+    it('applies the same caps as incr and set', async () => {
+      const { svc, client } = makeService();
+      const bad: [typeof counter, (typeof entry)[]][] = [
+        [{ ...counter, key: 'session:a' }, [entry]],
+        [{ ...counter, max: 0 }, [entry]],
+        [counter, [{ ...entry, ttlSeconds: 0 }]],
+        [counter, [{ ...entry, ttlSeconds: REDIS_TTL_MAX_SECONDS + 1 }]],
+        [counter, [{ ...entry, key: '' }]],
+      ];
+      for (const [c, e] of bad) {
+        await expect(svc.incrAndSet(c, e)).rejects.toBeInstanceOf(BadRequestException);
+      }
+      expect(client.eval).not.toHaveBeenCalled();
+    });
+
+    it('refuses an entry without a TTL over RPC', async () => {
+      const { svc, client } = makeService();
+      await expect(
+        new RedisRpcController(svc).incrSet({ counter, entries: [{ key: 'a', value: 'b' }] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(client.eval).not.toHaveBeenCalled();
+    });
+  });
+
   it('caps key length and value bytes for every caller (report F-31)', async () => {
     const { svc, client } = makeService();
     const longKey = 'k'.repeat(REDIS_MAX_KEY_LENGTH + 1);

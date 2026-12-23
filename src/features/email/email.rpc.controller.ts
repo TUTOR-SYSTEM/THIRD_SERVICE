@@ -55,7 +55,7 @@ const parentLinkedPayloadSchema = accountExistsPayloadSchema.extend({
 });
 
 /** Mails per recipient per hour, by kind (report F-07). Keys hold a digest of the address only. */
-const MAIL_RATE_PER_HOUR = { otp: 5, verify: 10, account: 20, exists: 5, parent: 5 } as const;
+const MAIL_RATE_PER_HOUR = { otp: 10, verify: 10, account: 20, exists: 5, parent: 5 } as const;
 const HOUR_SECONDS = 3600;
 
 /**

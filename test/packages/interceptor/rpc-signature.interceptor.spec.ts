@@ -30,6 +30,8 @@ describe('requiresRpcSignature policy', () => {
     ['redis.get', { key: 'ratelimit:u1:GET:/notification/getAll' }],
     ['redis.delByPrefix', { prefix: 'session:3f2504e0-4f89-41d3-9a0c-0305e82c3301:' }],
     ['redis.get', { key: 'Login-Fail:abc' }],
+    ['redis.incrSet', { counter: { key: 'cache:x' }, entries: [{ key: 'reset-password-otp:u1' }] }],
+    ['redis.incrSet', undefined],
   ])('%s with a sensitive key requires a signature', (pattern, data) => {
     expect(requiresRpcSignature(pattern, data)).toBe(true);
   });

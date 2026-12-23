@@ -37,6 +37,8 @@ services:
       # Production-safe default: Swagger, 5xx stack traces and dev CORS are off.
       # Local dev override: NODE_ENV=development docker compose --env-file docker.env up
       NODE_ENV: ${NODE_ENV:-production}
+      # Swagger UI at /api-docs in production; SWAGGER_ENABLED=false in the shell/.env turns it off.
+      ENABLE_SWAGGER: ${SWAGGER_ENABLED:-true}
     networks: [app-network]
 
 networks:

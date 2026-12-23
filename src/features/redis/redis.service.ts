@@ -55,6 +55,22 @@ end
 return count
 `;
 
+/** KEYS[1] = counter, KEYS[2..] = entries. ARGV = window, max, then value + TTL for each entry. */
+const INCR_AND_SET_SCRIPT = `
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+if count <= tonumber(ARGV[2]) then
+  for i = 2, #KEYS do
+    redis.call('SET', KEYS[i], ARGV[i * 2 - 1], 'EX', ARGV[i * 2])
+  end
+end
+return count
+`;
+
+export type RedisSetEntry = { key: string; value: string; ttlSeconds: number };
+
 const INCRBY_WITH_WINDOW_SCRIPT = `
 local count = redis.call('INCRBY', KEYS[1], ARGV[1])
 if redis.call('TTL', KEYS[1]) < 0 then
@@ -173,6 +189,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       await this.client.set(safeKey, safeValue);
       return;
     }
+    await this.client.set(safeKey, safeValue, 'EX', this.requireTtl(ttlSeconds));
+  }
+
+  /** Validates a TTL and rounds it up to whole seconds. */
+  private requireTtl(ttlSeconds: unknown): number {
     // A bad TTL (0, negative, "300") used to fall through to a key that never expires —
     // dangerous for session / reset-password tokens.
     if (typeof ttlSeconds !== 'number' || !Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
@@ -181,7 +202,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (ttlSeconds > REDIS_TTL_MAX_SECONDS) {
       throw new BadRequestException('ttlSeconds is larger than the 30-day limit');
     }
-    await this.client.set(safeKey, safeValue, 'EX', Math.ceil(ttlSeconds));
+    return Math.ceil(ttlSeconds);
   }
 
   /**
@@ -245,6 +266,45 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * a TTL. Returns the count after this increment.
    */
   async incrWithWindow(key: string, windowSeconds: number): Promise<number> {
+    const safeKey = this.requireCounter(key, windowSeconds);
+    const count = await this.client.eval(INCR_WITH_WINDOW_SCRIPT, 1, safeKey, windowSeconds);
+    return Number(count);
+  }
+
+  /**
+   * Counts one request like `incrWithWindow` and, only while the count is within `max`, writes the
+   * entries. One atomic script: a request over the limit never overwrites an existing entry.
+   */
+  async incrAndSet(
+    counter: { key: string; windowSeconds: number; max: number },
+    entries: RedisSetEntry[],
+  ): Promise<number> {
+    const counterKey = this.requireCounter(counter.key, counter.windowSeconds);
+    if (!Number.isInteger(counter.max) || counter.max <= 0) {
+      throw new BadRequestException('max must be a positive integer');
+    }
+    if (entries.length > REDIS_MAX_KEYS_PER_CALL) {
+      throw new BadRequestException('too many keys in one call');
+    }
+    const keys = entries.map((entry) => this.requireKey(entry.key));
+    const args = entries.flatMap((entry) => [
+      this.requireValue(entry.value),
+      this.requireTtl(entry.ttlSeconds),
+    ]);
+    const count = await this.client.eval(
+      INCR_AND_SET_SCRIPT,
+      1 + keys.length,
+      counterKey,
+      ...keys,
+      counter.windowSeconds,
+      counter.max,
+      ...args,
+    );
+    return Number(count);
+  }
+
+  /** Checks a counter key family and its window; returns the key. */
+  private requireCounter(key: string, windowSeconds: number): string {
     const safeKey = this.requireKey(key);
     if (!isIncrAllowedKey(safeKey)) {
       throw new BadRequestException('key family is not allowed for incr');
@@ -255,8 +315,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (windowSeconds > REDIS_WINDOW_MAX_SECONDS) {
       throw new BadRequestException('windowSeconds is larger than the 1-day limit');
     }
-    const count = await this.client.eval(INCR_WITH_WINDOW_SCRIPT, 1, safeKey, windowSeconds);
-    return Number(count);
+    return safeKey;
   }
 
   /** Atomic INCRBY that also guarantees the key has a TTL (set when missing). */
