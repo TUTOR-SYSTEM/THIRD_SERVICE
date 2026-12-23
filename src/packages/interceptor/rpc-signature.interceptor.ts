@@ -15,6 +15,9 @@ import {
   rpcReplayKey,
 } from '@packages/helpers/rpc-replay.helper';
 
+/** Plain handler name, such as `redis.get`. */
+const PLAIN_PATTERN = /^[A-Za-z0-9_.-]+$/;
+
 /**
  * Responder side of rpcSig (see rpc-signature.helper.ts). Refuses a message the policy requires to
  * be signed when its signature is missing, stale or wrong, and removes the signature fields before
@@ -33,6 +36,11 @@ export class RpcSignatureInterceptor implements NestInterceptor {
     const rpc = context.switchToRpc();
     const data = rpc.getData<unknown>();
     const pattern = rpc.getContext<RmqContext>().getPattern();
+    // Nest JSON-parses the pattern to find the handler, while the rules below read it as sent, so
+    // any other spelling of a handler name is refused.
+    if (!PLAIN_PATTERN.test(pattern)) {
+      throw new ForbiddenException('FORBIDDEN_RPC_PATTERN');
+    }
     if (!requiresRpcSignature(pattern, data)) {
       stripRpcSignature(data);
       return next.handle();
