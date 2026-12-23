@@ -7,6 +7,7 @@
  * Requires the dev server to be running (port 8888).
  */
 import 'dotenv/config';
+import { requireSeedPassword } from './_seed-password';
 import './_guard-not-production';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
@@ -31,7 +32,7 @@ const BASE = 'http://localhost:8888';
 
 // ── credentials ─────────────────────────────────────────────────────────────
 const TUTOR_EMAIL = 'dang04223@gmail.com';
-const TUTOR_PASSWORD = 'Admin@123456';
+const TUTOR_PASSWORD = requireSeedPassword();
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 async function post<T>(path: string, body: unknown, token?: string): Promise<T> {
