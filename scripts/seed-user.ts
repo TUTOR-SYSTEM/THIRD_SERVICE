@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { requireSeedPassword } from './_seed-password';
 import './_guard-not-production';
 import { randomUUID } from 'node:crypto';
 import { eq, ilike } from 'drizzle-orm';
@@ -32,7 +33,6 @@ const SEED_ACCOUNTS = [
     username: 'admin',
     firstName: 'Admin',
     lastName: 'Account',
-    password: 'Admin@123456',
     role: 'ADMIN' as const,
   },
   {
@@ -40,7 +40,6 @@ const SEED_ACCOUNTS = [
     username: 'tutor',
     firstName: 'Tutor',
     lastName: 'Account',
-    password: 'Tutor@123456',
     role: 'TUTOR' as const,
   },
   {
@@ -48,7 +47,6 @@ const SEED_ACCOUNTS = [
     username: 'student',
     firstName: 'Student',
     lastName: 'Account',
-    password: 'Student@123456',
     userCode: 'ABC123',
     role: 'STUDENT' as const,
   },
@@ -58,7 +56,6 @@ const SEED_ACCOUNTS = [
     firstName: 'Parent',
     lastName: 'Account',
     userCode: 'ABC456',
-    password: 'Parent@123456',
     role: 'PARENT' as const,
   },
 ] satisfies Array<{
@@ -66,7 +63,6 @@ const SEED_ACCOUNTS = [
   username: string;
   firstName: string;
   lastName: string;
-  password: string;
   userCode?: string;
   role: 'ADMIN' | 'TUTOR' | 'STUDENT' | 'PARENT';
 }>;
@@ -99,7 +95,7 @@ async function main(): Promise<void> {
       continue;
     }
 
-    const hashedPassword = await hashData(account.password);
+    const hashedPassword = await hashData(requireSeedPassword());
     await db.insert(users).values({
       id: randomUUID(),
       email: account.email,

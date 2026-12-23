@@ -3,10 +3,11 @@
  *   bun scripts/seed-users-bulk.ts
  * Optional:
  *   SEED_COUNT=50 (default 50)
- *   SEED_PASSWORD='Test@12345' (shared password, min 6 chars)
+ *   SEED_PASSWORD=<required> (shared password, min 8 chars)
  *   SEED_EMAIL_DOMAIN=example.test (default example.test) → user001@example.test
  */
 import 'dotenv/config';
+import { requireSeedPassword } from './_seed-password';
 import './_guard-not-production';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { inArray, or } from 'drizzle-orm';
@@ -44,7 +45,7 @@ function padIndex(n: number, width: number): string {
 
 async function main(): Promise<void> {
   const count = Math.min(500, Math.max(1, Number(process.env.SEED_COUNT ?? '50') || 50));
-  const plainPassword = process.env.SEED_PASSWORD ?? 'Test@12345';
+  const plainPassword = requireSeedPassword();
   const domain = (process.env.SEED_EMAIL_DOMAIN ?? 'example.test').trim() || 'example.test';
 
   if (plainPassword.length < 6) {
@@ -116,7 +117,7 @@ async function main(): Promise<void> {
   console.log(
     `Email pattern: seeduser${padIndex(1, width)}@${domain} … seeduser${padIndex(count, width)}@${domain}`,
   );
-  console.log('Shared password: (value of SEED_PASSWORD env or default Test@12345)');
+  console.log('Shared password: value of SEED_PASSWORD');
   await client.end({ timeout: 5 });
 }
 
