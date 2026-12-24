@@ -4,8 +4,8 @@ See `../.claude/rules/shared-conventions.md` for the cross-service baseline (imp
 validation, secrets, style, messages, Swagger, logging). This file only covers what's specific
 or different in third-service.
 
-- **Auth**: routes are guarded globally by `JwtAuthGuard`, `LanguageGuard`, and
-  `TokenBucketGuard` (all three registered as `APP_GUARD` in `app.module.ts`, in that order).
+- **Auth**: routes are guarded globally by `IpRateLimitGuard`, `JwtAuthGuard`, `LanguageGuard`, and
+  `TokenBucketGuard` (all four registered as `APP_GUARD` in `app.module.ts`, in that order).
   HTTP controllers: `app` is class-level `@Public()` (health only). `email`, `log` and `redis` are
   JWT-guarded and ADMIN only via `@UseGuards(AdminRoleGuard)` (from `@packages/guards`); the review
   of 2026-11-23 replaced the earlier no-token exposure. RPC (`*.rpc.controller.ts`) is not HTTP, so
@@ -57,3 +57,17 @@ or different in third-service.
 - **`cloudinary` is an unused dependency** — file uploads go through Cloudflare R2
   (`@aws-sdk/client-s3` against an R2 endpoint), not Cloudinary. Don't add Cloudinary code
   expecting it to be wired up; it isn't.
+- **New error codes need a gateway copy**: add the key to `src/data/i18n/error.i18n.ts` and also to `../gateway/src/data/i18n/error.i18n.ts` (gateway localizes codes with its own dictionary, so a missing key reaches clients as the raw code).
+- **RPC replay guard is two-state** (`rpc-replay.helper.ts`, `runOnce`): the Redis marker is `p:<attempts>`
+  while processing and `done` after success. A broker-`redelivered` message that is not `done` runs
+  again (MAC still checked, signature age up to 24h), at most 3 deliveries, then DLQ (503, never 4xx:
+  `RmqAckInterceptor` acks and drops 4xx). Delivery is therefore at-least-once: a crash between the
+  side effect and `done` repeats it. DLQ messages that are signed or sealed cannot be replayed.
+- **Failed `email.*` messages, and `redis.set` on a sensitive key, are never dead-lettered** (S-03:
+  they carry passwords/OTP/tokens/sessions).
+  `RmqAckInterceptor` acks and drops them; the caller gets the error reply and must resend.
+- **RPC signature is an allow-list** (S-05): every `redis.*` needs `rpcSig` except reads whose keys are
+  all in `UNSIGNED_READABLE_PREFIXES`; `email.*` and `upload.owner` always need it.
+  `redis-keys.policy.ts` is identical in third/user/tutor/gateway: change all four together.
+- **Guard order** (S-06): `IpRateLimitGuard` (per IP, 300/60s, before auth) → `JwtAuthGuard` →
+  `LanguageGuard` → `TokenBucketGuard` (per user and route).
