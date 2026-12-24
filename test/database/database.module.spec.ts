@@ -40,7 +40,7 @@ const clientThat = (ok: boolean) =>
     ok ? Promise.resolve([{ '?column?': 1 }]) : Promise.reject(new Error('ECONNREFUSED')),
   );
 
-describe('DatabaseModule drizzle factory', () => {
+describe('Factory drizzle của DatabaseModule', () => {
   beforeEach(() => {
     postgresMock.mockReset();
     drizzleMock.mockClear();
@@ -51,7 +51,7 @@ describe('DatabaseModule drizzle factory', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('bounds the pool and drains it on application shutdown', async () => {
+  it('giới hạn pool và đóng pool khi ứng dụng tắt', async () => {
     const client = Object.assign(clientThat(true), {
       end: jest.fn().mockResolvedValue(undefined),
     });
@@ -71,7 +71,7 @@ describe('DatabaseModule drizzle factory', () => {
     expect(client.end).toHaveBeenCalledTimes(1);
   });
 
-  it('connects with DATABASE_URL when it is set', async () => {
+  it('kết nối bằng DATABASE_URL khi biến này được đặt', async () => {
     postgresMock.mockReturnValue(clientThat(true));
     await factory(configWith({ DATABASE_URL: 'postgres://u:p@host:5433/db' }));
 
@@ -81,7 +81,7 @@ describe('DatabaseModule drizzle factory', () => {
     );
   });
 
-  it('builds the connection string from POSTGRES_* and URL-encodes the password', async () => {
+  it('dựng chuỗi kết nối từ POSTGRES_* và mã hoá URL mật khẩu', async () => {
     postgresMock.mockReturnValue(clientThat(true));
     await factory(configWith(fullPgEnv));
 
@@ -91,7 +91,7 @@ describe('DatabaseModule drizzle factory', () => {
     );
   });
 
-  it('strips the esModuleInterop `default` key before handing the schema to drizzle', async () => {
+  it('bỏ khoá `default` của esModuleInterop trước khi đưa schema cho drizzle', async () => {
     postgresMock.mockReturnValue(clientThat(true));
     await factory(configWith({ DATABASE_URL: 'postgres://u:p@h/db' }));
 
@@ -100,7 +100,7 @@ describe('DatabaseModule drizzle factory', () => {
     expect(schema).toHaveProperty('users');
   });
 
-  it('fails fast listing every missing POSTGRES_* variable when DATABASE_URL is absent', async () => {
+  it('báo lỗi sớm, liệt kê mọi biến POSTGRES_* bị thiếu khi không có DATABASE_URL', async () => {
     await expect(factory(configWith({ POSTGRES_HOST: 'h' }))).rejects.toThrow(
       /Missing required environment variables/,
     );
@@ -110,7 +110,7 @@ describe('DatabaseModule drizzle factory', () => {
     }
   });
 
-  it('retries a failed connection and succeeds on a later attempt', async () => {
+  it('thử lại khi kết nối lỗi và thành công ở lần sau', async () => {
     jest.useFakeTimers();
     try {
       const client = jest
@@ -130,7 +130,7 @@ describe('DatabaseModule drizzle factory', () => {
     }
   });
 
-  it('throws "PostgreSQL connect failed" after three failed attempts', async () => {
+  it('ném "PostgreSQL connect failed" sau ba lần thử thất bại', async () => {
     jest.useFakeTimers();
     try {
       postgresMock.mockReturnValue(clientThat(false));

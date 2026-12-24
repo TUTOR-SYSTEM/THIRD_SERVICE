@@ -11,25 +11,25 @@ const config = {
 const file = (originalname: unknown, buffer: Buffer) =>
   ({ originalname, mimetype: 'application/octet-stream', buffer, size: buffer.length }) as never;
 
-describe('UploadService hardening', () => {
+describe('Gia cố UploadService', () => {
   const send = jest.fn().mockResolvedValue({});
   const service = new UploadService({ send } as never, config);
   beforeEach(() => send.mockClear());
 
-  it('rejects a document whose bytes do not match its extension', async () => {
+  it('từ chối tài liệu có byte không khớp phần mở rộng', async () => {
     await expect(
       service.upload(file('evil.pdf', Buffer.from('MZ\x90 exe'))),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('rejects a missing originalname with 400 instead of a TypeError', async () => {
+  it('từ chối khi thiếu originalname với 400 thay vì TypeError', async () => {
     await expect(service.upload(file(undefined, Buffer.from('%PDF')))).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
 
-  it('rejects a txt file containing NUL bytes', async () => {
+  it('từ chối tệp txt chứa byte NUL', async () => {
     await expect(
       service.upload(file('a.txt', Buffer.from([0x61, 0x00, 0x62]))),
     ).rejects.toBeInstanceOf(BadRequestException);

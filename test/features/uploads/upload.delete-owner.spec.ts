@@ -31,8 +31,8 @@ const makeS3 = (head: { owner?: string } | 'missing') => {
 const sentDelete = (send: jest.Mock) =>
   send.mock.calls.some(([cmd]) => cmd instanceof DeleteObjectCommand);
 
-describe('UploadService.deleteOwned (ownership check for HTTP delete)', () => {
-  it('lets the uploader delete their own object', async () => {
+describe('UploadService.deleteOwned (kiểm tra quyền sở hữu khi xoá qua HTTP)', () => {
+  it('cho người tải lên xoá tệp của chính mình', async () => {
     const { s3, send } = makeS3({ owner: 'user-1' });
 
     await new UploadService(s3, config).deleteOwned('uploads/a.jpg', {
@@ -43,7 +43,7 @@ describe('UploadService.deleteOwned (ownership check for HTTP delete)', () => {
     expect(sentDelete(send)).toBe(true);
   });
 
-  it('lets ADMIN delete any object', async () => {
+  it('cho ADMIN xoá mọi đối tượng', async () => {
     const { s3, send } = makeS3({ owner: 'someone-else' });
 
     await new UploadService(s3, config).deleteOwned('uploads/a.jpg', {
@@ -54,7 +54,7 @@ describe('UploadService.deleteOwned (ownership check for HTTP delete)', () => {
     expect(sentDelete(send)).toBe(true);
   });
 
-  it('rejects a non-owner with 403 and never sends DeleteObject', async () => {
+  it('từ chối người không sở hữu với 403 và không gửi DeleteObject', async () => {
     const { s3, send } = makeS3({ owner: 'user-2' });
 
     await expect(
@@ -66,7 +66,7 @@ describe('UploadService.deleteOwned (ownership check for HTTP delete)', () => {
     expect(sentDelete(send)).toBe(false);
   });
 
-  it('rejects a non-admin when the object has no owner metadata', async () => {
+  it('từ chối người không phải admin khi đối tượng không có metadata chủ sở hữu', async () => {
     const { s3, send } = makeS3({});
 
     await expect(
@@ -78,7 +78,7 @@ describe('UploadService.deleteOwned (ownership check for HTTP delete)', () => {
     expect(sentDelete(send)).toBe(false);
   });
 
-  it('does not let the gateway authorized flag bypass delete ownership', async () => {
+  it('không cho cờ authorized của gateway vượt qua quyền sở hữu khi xoá', async () => {
     const { s3, send } = makeS3({ owner: 'user-2' });
 
     await expect(
@@ -91,7 +91,7 @@ describe('UploadService.deleteOwned (ownership check for HTTP delete)', () => {
     expect(sentDelete(send)).toBe(false);
   });
 
-  it('returns 404 for a missing object', async () => {
+  it('trả 404 khi đối tượng không tồn tại', async () => {
     const { s3, send } = makeS3('missing');
 
     await expect(
@@ -103,7 +103,7 @@ describe('UploadService.deleteOwned (ownership check for HTTP delete)', () => {
     expect(sentDelete(send)).toBe(false);
   });
 
-  it('rejects an invalid key with 400 before touching S3', async () => {
+  it('từ chối khoá không hợp lệ với 400 trước khi chạm S3', async () => {
     const { s3, send } = makeS3({ owner: 'user-1' });
 
     await expect(

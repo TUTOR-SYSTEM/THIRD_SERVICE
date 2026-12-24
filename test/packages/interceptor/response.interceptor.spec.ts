@@ -19,7 +19,7 @@ const setup = (opts: { metadata?: { message?: string }; statusCode?: number; lan
 };
 
 describe('ResponseInterceptor', () => {
-  it('wraps the handler result in the standard success envelope', async () => {
+  it('bọc kết quả của handler trong khung thành công chuẩn', async () => {
     const { interceptor, ctx, next } = setup({
       metadata: { message: 'Created' },
       statusCode: 201,
@@ -39,7 +39,7 @@ describe('ResponseInterceptor', () => {
     });
   });
 
-  it('defaults the status code to 200 when the response has none', async () => {
+  it('mặc định mã 200 khi phản hồi không có mã', async () => {
     const { interceptor, ctx, next } = setup({ statusCode: undefined, lang: 'en' });
 
     const body = await lastValueFrom(interceptor.intercept(ctx, next));
@@ -47,7 +47,7 @@ describe('ResponseInterceptor', () => {
     expect(body.statusCode).toBe(200);
   });
 
-  it('falls back to the SUCCESS message when no @ApiResponse metadata is set', async () => {
+  it('dùng thông điệp SUCCESS khi không có metadata @ApiResponse', async () => {
     const { interceptor, ctx, next } = setup({ metadata: undefined, lang: 'en' });
 
     const body = await lastValueFrom(interceptor.intercept(ctx, next));
@@ -55,7 +55,7 @@ describe('ResponseInterceptor', () => {
     expect(body.message).toBe(translateMessage(SUCCESS_TRANSLATIONS, 'SUCCESS', 'en'));
   });
 
-  it('reads the metadata from the handler first, then the class', () => {
+  it('đọc metadata từ handler trước, rồi đến class', () => {
     const { interceptor, ctx, next, reflector } = setup({ metadata: undefined });
 
     interceptor.intercept(ctx, next);
@@ -66,7 +66,7 @@ describe('ResponseInterceptor', () => {
     ]);
   });
 
-  it('uses the default language when the request has none', async () => {
+  it('dùng ngôn ngữ mặc định khi request không có', async () => {
     const { interceptor, ctx, next } = setup({ metadata: { message: 'Created' } });
 
     const body = await lastValueFrom(interceptor.intercept(ctx, next));
