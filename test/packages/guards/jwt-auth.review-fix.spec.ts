@@ -2,8 +2,8 @@ import { ExecutionContext } from '@nestjs/common';
 import { JwtAuthGuard } from '@packages/guards/jwt-auth.guard';
 
 // F-04
-describe('JwtAuthGuard (review-fix F-04)', () => {
-  it('never verifies with a hardcoded fallback secret when no secret is configured', async () => {
+describe('JwtAuthGuard (sửa sau review F-04)', () => {
+  it('không bao giờ xác minh bằng secret dự phòng viết cứng khi chưa cấu hình secret', async () => {
     const verify = jest
       .fn()
       .mockReturnValue({ sub: 'u1', email: 'a@b.c', typ: 'access', role: 'ADMIN', sid: 's1' });

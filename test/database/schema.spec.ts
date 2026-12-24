@@ -5,20 +5,20 @@ import { attendances, conversationParticipants, messages, requestLogs } from 'sr
 const indexNames = (table: Parameters<typeof getTableConfig>[0]) =>
   getTableConfig(table).indexes.map((i) => i.config.name);
 
-describe('schema indexes', () => {
-  it('declares the unique session/student index on attendances', () => {
+describe('chỉ mục trong schema', () => {
+  it('khai báo chỉ mục duy nhất session/student trên attendances', () => {
     expect(indexNames(attendances)).toEqual(['attendances_session_student_unique']);
   });
 
-  it('declares the unique participant index on conversation_participants', () => {
+  it('khai báo chỉ mục duy nhất người tham gia trên conversation_participants', () => {
     expect(indexNames(conversationParticipants)).toEqual(['conversation_participants_unique']);
   });
 
-  it('declares the conversation timeline index on messages', () => {
+  it('khai báo chỉ mục dòng thời gian hội thoại trên messages', () => {
     expect(indexNames(messages)).toEqual(['messages_conversation_id_created_at_idx']);
   });
 
-  it('declares the correlation and service timeline indexes on request_logs', () => {
+  it('khai báo chỉ mục dòng thời gian correlation và service trên request_logs', () => {
     expect(indexNames(requestLogs)).toEqual([
       'request_logs_correlation_id_idx',
       'request_logs_service_name_created_at_idx',

@@ -3,8 +3,8 @@ import {
   resolvePasswordResetUrlBase,
 } from 'src/features/email/email-url-base';
 
-describe('resolvePasswordResetUrlBase (report F-28)', () => {
-  it('falls back to localhost outside production', () => {
+describe('resolvePasswordResetUrlBase (báo cáo F-28)', () => {
+  it('dùng localhost khi không phải production', () => {
     expect(resolvePasswordResetUrlBase(undefined, 'development')).toBe(
       DEFAULT_PASSWORD_RESET_URL_BASE,
     );
@@ -14,7 +14,7 @@ describe('resolvePasswordResetUrlBase (report F-28)', () => {
     );
   });
 
-  it('strips trailing slashes so links do not contain //', () => {
+  it('bỏ dấu gạch chéo cuối để liên kết không chứa //', () => {
     expect(resolvePasswordResetUrlBase('https://tutor.haiphan.org/', 'production')).toBe(
       'https://tutor.haiphan.org',
     );
@@ -29,16 +29,16 @@ describe('resolvePasswordResetUrlBase (report F-28)', () => {
     'https://127.0.0.1',
     'https://0.0.0.0',
     'http://tutor.haiphan.org',
-  ])('rejects %s as the production base', (value) => {
+  ])('từ chối %s làm URL gốc cho production', (value) => {
     expect(() => resolvePasswordResetUrlBase(value, 'production')).toThrow('public https URL');
   });
 
-  it('rejects an unset base in production', () => {
+  it('từ chối khi production không đặt URL gốc', () => {
     expect(() => resolvePasswordResetUrlBase(undefined, 'production')).toThrow('public https URL');
     expect(() => resolvePasswordResetUrlBase('   ', 'production')).toThrow('public https URL');
   });
 
-  it('rejects invalid or non-http URLs', () => {
+  it('từ chối URL sai định dạng hoặc không phải http', () => {
     expect(() => resolvePasswordResetUrlBase('not a url', 'test')).toThrow('absolute URL');
     expect(() => resolvePasswordResetUrlBase('ftp://tutor.haiphan.org', 'test')).toThrow(
       'http or https',
@@ -51,7 +51,7 @@ describe('resolvePasswordResetUrlBase (report F-28)', () => {
     );
   });
 
-  it('accepts the production https domain', () => {
+  it('chấp nhận tên miền https của production', () => {
     expect(resolvePasswordResetUrlBase('https://tutor.haiphan.org', 'production')).toBe(
       'https://tutor.haiphan.org',
     );

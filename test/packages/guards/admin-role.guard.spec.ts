@@ -9,15 +9,15 @@ const contextWith = (user?: { role: string }) =>
 describe('AdminRoleGuard', () => {
   const guard = new AdminRoleGuard();
 
-  it('allows an ADMIN user', () => {
+  it('cho phép người dùng ADMIN', () => {
     expect(guard.canActivate(contextWith({ role: 'ADMIN' }))).toBe(true);
   });
 
-  it.each(['TUTOR', 'STUDENT', 'PARENT'])('rejects a %s user', (role) => {
+  it.each(['TUTOR', 'STUDENT', 'PARENT'])('từ chối người dùng %s', (role) => {
     expect(() => guard.canActivate(contextWith({ role }))).toThrow(ForbiddenException);
   });
 
-  it('rejects a request without an authenticated user', () => {
+  it('từ chối request không có người dùng đã xác thực', () => {
     expect(() => guard.canActivate(contextWith(undefined))).toThrow(ForbiddenException);
   });
 });

@@ -55,19 +55,19 @@ describe('EmailRpcController.sendAccountCreated (email.sendAccountCreated)', () 
     rpc = new EmailRpcController(emailService as unknown as EmailService);
   });
 
-  it('is bound to the email.sendAccountCreated message pattern', () => {
+  it('được gắn với message pattern email.sendAccountCreated', () => {
     expect(
       Reflect.getMetadata(PATTERN_METADATA, EmailRpcController.prototype.sendAccountCreated),
     ).toEqual(['email.sendAccountCreated']);
   });
 
-  it('forwards a valid payload to EmailService.sendAccountCreatedMail', async () => {
+  it('chuyển payload hợp lệ tới EmailService.sendAccountCreatedMail', async () => {
     const payload = payloadPipe('sendAccountCreated').transform(validPayload);
     await expect(rpc.sendAccountCreated(payload as never)).resolves.toEqual({ id: 'a1' });
     expect(emailService.sendAccountCreatedMail).toHaveBeenCalledWith(validPayload);
   });
 
-  it("defaults a missing displayName to ''", async () => {
+  it("mặc định displayName bị thiếu thành ''", async () => {
     const { displayName: _omit, ...rest } = validPayload;
     const payload = payloadPipe('sendAccountCreated').transform(rest);
     await rpc.sendAccountCreated(payload as never);
@@ -83,7 +83,7 @@ describe('EmailRpcController.sendAccountCreated (email.sendAccountCreated)', () 
     ['empty password', { ...validPayload, password: '' }],
     ['non-string password', { ...validPayload, password: 42 }],
     ['null payload', null],
-  ])('rejects an invalid payload (%s) before reaching EmailService', (_label, bad) => {
+  ])('từ chối payload không hợp lệ (%s) trước khi tới EmailService', (_label, bad) => {
     expect(() => payloadPipe('sendAccountCreated').transform(bad)).toThrow();
     expect(emailService.sendAccountCreatedMail).not.toHaveBeenCalled();
   });
@@ -97,7 +97,7 @@ describe('EmailService.sendAccountCreatedMail', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('sends credentials in the body, with a login link, and keeps the password out of the subject', async () => {
+  it('gửi thông tin đăng nhập trong nội dung kèm liên kết, không để mật khẩu lên tiêu đề', async () => {
     sendMock.mockResolvedValue({ messageId: 'msg_2' });
     const service = new EmailService(makeConfig(baseConfig));
 
@@ -119,7 +119,7 @@ describe('EmailService.sendAccountCreatedMail', () => {
     expect(payload.text).toContain('https://app.tutor.dev/login');
   });
 
-  it('does not log the password', async () => {
+  it('không ghi mật khẩu vào log', async () => {
     sendMock.mockResolvedValue({ messageId: 'msg_3' });
     const logSpy = jest.spyOn(Logger.prototype, 'log');
     const service = new EmailService(makeConfig(baseConfig));
@@ -138,7 +138,7 @@ describe('EmailService.sendAccountCreatedMail', () => {
 });
 
 describe('renderAccountCreatedEmail', () => {
-  it('escapes every interpolated value', () => {
+  it('escape mọi giá trị được chèn vào', () => {
     const { html } = renderAccountCreatedEmail({
       displayName: '<img src=x onerror=alert(1)>',
       email: 'a@x.dev',

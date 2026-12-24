@@ -12,17 +12,17 @@ describe('AppService', () => {
     service = module.get<AppService>(AppService);
   });
 
-  it('should be defined', () => {
+  it('phải được khởi tạo', () => {
     expect(service).toBeDefined();
   });
 
   describe('getHello', () => {
-    it('should return "Hello World!"', () => {
+    it('phải trả về "Hello World!"', () => {
       const result = service.getHello();
       expect(result).toBe('Hello World!');
     });
 
-    it('should return a string', () => {
+    it('phải trả về một chuỗi', () => {
       const result = service.getHello();
       expect(typeof result).toBe('string');
     });

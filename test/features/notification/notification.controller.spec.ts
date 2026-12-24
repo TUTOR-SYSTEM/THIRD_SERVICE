@@ -25,8 +25,8 @@ describe('NotificationController (HTTP)', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  describe('auth', () => {
-    it('no route is @Public, so every notification endpoint requires a JWT', () => {
+  describe('xác thực', () => {
+    it('không route nào @Public nên mọi endpoint thông báo đều cần JWT', () => {
       const reflector = new Reflector();
       for (const handler of [
         NotificationController.prototype.create,
@@ -41,11 +41,11 @@ describe('NotificationController (HTTP)', () => {
     });
   });
 
-  describe('POST / validation matrix', () => {
+  describe('POST / ma trận kiểm tra dữ liệu', () => {
     const pipe = new ZodValidationPipe(createNotificationSchema);
     const valid = { type: 'SYSTEM', title: 'Hi', content: 'Body' };
 
-    it('accepts a minimal valid body', () => {
+    it('chấp nhận body hợp lệ tối thiểu', () => {
       expect(pipe.transform(valid)).toMatchObject(valid);
     });
 
@@ -58,7 +58,7 @@ describe('NotificationController (HTTP)', () => {
       ['non-uuid userId', { ...valid, userId: 'abc' }, 'userId'],
       ['unknown actionType', { ...valid, actionType: 'DELETE' }, 'actionType'],
       ['redirectUrl over 500 chars', { ...valid, redirectUrl: 'x'.repeat(501) }, 'redirectUrl'],
-    ])('rejects %s with 422 and names the field', (_label, body, field) => {
+    ])('từ chối %s với 422 và nêu tên trường lỗi', (_label, body, field) => {
       try {
         pipe.transform(body);
         throw new Error('expected validation to fail');
@@ -71,7 +71,7 @@ describe('NotificationController (HTTP)', () => {
       }
     });
 
-    it('create forces senderId from the authenticated user, ignoring any client-supplied value', async () => {
+    it('create ép senderId theo người đã đăng nhập, bỏ qua giá trị client gửi lên', async () => {
       service.createNotificationService.mockResolvedValue({ id: 'n1' });
 
       await controller.create(user, { ...valid, senderId: 'spoofed-by-client' } as never);
@@ -83,14 +83,14 @@ describe('NotificationController (HTTP)', () => {
     });
   });
 
-  describe('GET / query matrix', () => {
+  describe('GET / ma trận tham số truy vấn', () => {
     const pipe = new ZodValidationPipe(getNotificationsQuerySchema);
 
-    it('applies defaults page=1 and limit=10 when the query is empty', () => {
+    it('áp mặc định page=1 và limit=10 khi truy vấn rỗng', () => {
       expect(pipe.transform({})).toEqual({ page: 1, limit: 10 });
     });
 
-    it('coerces numeric strings from the query string', () => {
+    it('ép chuỗi số trong query thành số', () => {
       expect(pipe.transform({ page: '2', limit: '50' })).toMatchObject({ page: 2, limit: 50 });
     });
 
@@ -99,11 +99,11 @@ describe('NotificationController (HTTP)', () => {
       ['limit=101', { limit: '101' }],
       ['limit=abc', { limit: 'abc' }],
       ['type=NOPE', { type: 'NOPE' }],
-    ])('rejects %s', (_label, query) => {
+    ])('từ chối %s', (_label, query) => {
       expect(() => pipe.transform(query)).toThrow(UnprocessableEntityException);
     });
 
-    it('findAll passes the current user id and parsed query to the service', async () => {
+    it('findAll chuyển id người dùng hiện tại và truy vấn đã phân tích cho service', async () => {
       service.findAll.mockResolvedValue({ data: [], pagination: {} });
 
       await controller.findAll(user, { page: 1, limit: 10, search: 'x' } as never);
@@ -112,8 +112,8 @@ describe('NotificationController (HTTP)', () => {
     });
   });
 
-  describe('other routes delegate to the service', () => {
-    it('GET /:id, PATCH /:id/read and DELETE /:id pass the id through', async () => {
+  describe('các route còn lại gọi sang service', () => {
+    it('GET /:id, PATCH /:id/read và DELETE /:id truyền nguyên id', async () => {
       service.findById.mockResolvedValue({ id: 'n' });
       service.markAsRead.mockResolvedValue({ id: 'n', isRead: true });
       service.delete.mockResolvedValue({ id: 'n' });
@@ -127,7 +127,7 @@ describe('NotificationController (HTTP)', () => {
       expect(service.delete).toHaveBeenCalledWith('n', actor);
     });
 
-    it("PATCH /read-all marks only the current user's notifications", async () => {
+    it('PATCH /read-all chỉ đánh dấu thông báo của người dùng hiện tại', async () => {
       service.markAllAsRead.mockResolvedValue({ count: 2 });
 
       await controller.markAllAsRead(user);
