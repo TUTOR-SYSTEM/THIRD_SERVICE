@@ -31,7 +31,7 @@ third-service/
 │       │   └── notification/      # The only Zod schema/DTO domain in this repo
 │       ├── filters/                # HttpExceptionFilter (global) + RpcExceptionFilter (per-controller,
 │       │                           # bound on each *.rpc.controller.ts)
-│       ├── guards/                 # JwtAuthGuard, RolesGuard, AdminRoleGuard, LanguageGuard, TokenBucketGuard
+│       ├── guards/                 # JwtAuthGuard, RolesGuard, AdminRoleGuard, LanguageGuard, TokenBucketGuard, IpRateLimitGuard
 │       ├── helpers/                 # checkUuidValid, validateRequiredEnvs, etc.
 │       ├── interceptor/             # ResponseInterceptor, ErrorInterceptor, LoggerInterceptor
 │       ├── interfaces/               # SendMailOptions, ApiResponseInterface
@@ -46,7 +46,7 @@ third-service/
    `{name}.repository.ts` + `{name}.module.ts`.
 2. **Stateless service** (`email`): controller + service, no repository, no Zod entities.
 3. **Provider/interface** (`uploads`): service + `.provider.ts` (external SDK client factory) +
-   `.interface.ts` (plain TS interfaces), no repository, no Zod entities.
+   `.interface.ts` (plain TS interfaces), no repository, no Zod entities (exception: `upload.repository.ts`, a read-only lookup of tutor's `exercises` for the delete rule).
 
 ## Entity / DTO Pattern
 
@@ -57,7 +57,7 @@ Only `notification` has one, under `src/packages/entities/notification/`:
 
 ## Request/Response Flow
 
-1. Request → global guards: `JwtAuthGuard` (unless `@Public()`), `LanguageGuard`, `TokenBucketGuard`
+1. Request → global guards: `IpRateLimitGuard` (per IP, before auth), `JwtAuthGuard` (unless `@Public()`), `LanguageGuard`, `TokenBucketGuard`
 2. Controller validates body via `ZodValidationPipe` (only `notification` has schemas)
 3. Service → (Repository → Drizzle ORM → PostgreSQL, `notification` only)
 4. `ResponseInterceptor` wraps response: `{ statusCode, message, data, timestamp, method, path }`
