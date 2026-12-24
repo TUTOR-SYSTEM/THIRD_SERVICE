@@ -22,7 +22,7 @@ const makeService = () => {
 
 describe('RedisService.delByPrefix', () => {
   it.each([`session:${USER_ID}:`, `refresh:${USER_ID}:`])(
-    'scans and deletes keys under the allowed prefix %s',
+    'quét và xoá các khoá theo tiền tố được phép %s',
     async (prefix) => {
       const { service, fake } = makeService();
       fake.scan
@@ -37,7 +37,7 @@ describe('RedisService.delByPrefix', () => {
     },
   );
 
-  it('never uses KEYS', async () => {
+  it('không bao giờ dùng KEYS', async () => {
     const { service, fake } = makeService();
     fake.scan.mockResolvedValue(['0', []]);
 
@@ -55,7 +55,7 @@ describe('RedisService.delByPrefix', () => {
     [`reset-password:${USER_ID}:`],
     [`session:not-a-uuid:`],
     [`session:${USER_ID}:x`],
-  ])('rejects the disallowed prefix %p without touching Redis', async (prefix) => {
+  ])('từ chối tiền tố không được phép %p mà không chạm Redis', async (prefix) => {
     const { service, fake } = makeService();
 
     await expect(service.delByPrefix(prefix)).rejects.toThrow(BadRequestException);
@@ -69,13 +69,13 @@ describe('RedisRpcController redis.delByPrefix', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('binds the redis.delByPrefix pattern', () => {
+  it('gắn pattern redis.delByPrefix', () => {
     expect(Reflect.getMetadata(PATTERN_METADATA, RedisRpcController.prototype.delByPrefix)).toEqual(
       ['redis.delByPrefix'],
     );
   });
 
-  it('replies { deleted } from the service', async () => {
+  it('trả { deleted } lấy từ service', async () => {
     redis.delByPrefix.mockResolvedValue(4);
 
     await expect(controller.delByPrefix({ prefix: `refresh:${USER_ID}:` })).resolves.toEqual({
@@ -85,7 +85,7 @@ describe('RedisRpcController redis.delByPrefix', () => {
   });
 
   it.each([[{}], [{ prefix: '*' }], [{ prefix: 'session:' }], [{ prefix: 42 }], [null]])(
-    'rejects payload %p before calling Redis',
+    'từ chối payload %p trước khi gọi Redis',
     async (payload) => {
       await expect(controller.delByPrefix(payload)).rejects.toThrow(BadRequestException);
       expect(redis.delByPrefix).not.toHaveBeenCalled();
@@ -93,21 +93,21 @@ describe('RedisRpcController redis.delByPrefix', () => {
   );
 });
 
-describe('RedisRpcController redis.set TTL guard', () => {
+describe('Ràng buộc TTL của redis.set trong RedisRpcController', () => {
   const redis = { set: jest.fn().mockResolvedValue(undefined) };
   const controller = new RedisRpcController(redis as unknown as RedisService);
 
   beforeEach(() => jest.clearAllMocks());
 
   it.each([`session:${USER_ID}:sid`, `refresh:${USER_ID}:sid`, `reset-password:abc`])(
-    'refuses a sensitive key %s without ttlSeconds',
+    'từ chối khoá nhạy cảm %s không có ttlSeconds',
     async (key) => {
       await expect(controller.set({ key, value: 'v' })).rejects.toThrow(BadRequestException);
       expect(redis.set).not.toHaveBeenCalled();
     },
   );
 
-  it('refuses ordinary keys without a TTL too (no unbounded keys over RPC)', async () => {
+  it('từ chối cả khoá thường không có TTL (không để khoá sống vĩnh viễn qua RPC)', async () => {
     await expect(controller.set({ key: 'plain', value: 'v' })).rejects.toThrow(
       'ttlSeconds is required for this key',
     );

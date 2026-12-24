@@ -58,8 +58,8 @@ describe('RedisService', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  describe('connection setup', () => {
-    it('uses REDIS_URL when provided and labels logs with REDIS_URL', () => {
+  describe('thiết lập kết nối', () => {
+    it('dùng REDIS_URL khi có và gắn nhãn log là REDIS_URL', () => {
       new RedisService(makeConfig({ REDIS_URL: '  redis://cache:6379/0  ' }));
 
       const client = lastClient();
@@ -67,7 +67,7 @@ describe('RedisService', () => {
       expect(client.args[1]).toMatchObject({ lazyConnect: true, maxRetriesPerRequest: 3 });
     });
 
-    it('falls back to host/port/password when REDIS_URL is blank', () => {
+    it('quay về host/port/password khi REDIS_URL trống', () => {
       new RedisService(
         makeConfig({
           REDIS_URL: '   ',
@@ -84,7 +84,7 @@ describe('RedisService', () => {
       });
     });
 
-    it('defaults to localhost:6379 with no password when nothing is configured', () => {
+    it('mặc định localhost:6379 không mật khẩu khi chưa cấu hình gì', () => {
       new RedisService(makeConfig({}));
 
       expect(lastClient().args[0]).toMatchObject({
@@ -94,13 +94,13 @@ describe('RedisService', () => {
       });
     });
 
-    it('falls back to port 6379 when REDIS_PORT is not numeric', () => {
+    it('dùng cổng 6379 khi REDIS_PORT không phải số', () => {
       new RedisService(makeConfig({ REDIS_PORT: 'abc' }));
 
       expect(lastClient().args[0]).toMatchObject({ port: 6379 });
     });
 
-    it('logs a warning with the endpoint on connection errors and logs on connect/ready', () => {
+    it('ghi cảnh báo kèm endpoint khi lỗi kết nối và ghi log khi connect/ready', () => {
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
       new RedisService(makeConfig({ REDIS_HOST: 'h', REDIS_PORT: '1' }));
@@ -118,7 +118,7 @@ describe('RedisService', () => {
   });
 
   describe('onModuleInit', () => {
-    it('connects explicitly when the client is still in wait state', async () => {
+    it('chủ động kết nối khi client còn ở trạng thái wait', async () => {
       const service = new RedisService(makeConfig({}));
 
       await service.onModuleInit();
@@ -126,7 +126,7 @@ describe('RedisService', () => {
       expect(lastClient().connect).toHaveBeenCalledTimes(1);
     });
 
-    it('is a no-op when the client is already connecting or connected (double Nest lifecycle)', async () => {
+    it('không làm gì khi client đang kết nối hoặc đã kết nối (vòng đời Nest gọi hai lần)', async () => {
       const service = new RedisService(makeConfig({}));
       lastClient().status = 'ready';
 
@@ -135,7 +135,7 @@ describe('RedisService', () => {
       expect(lastClient().connect).not.toHaveBeenCalled();
     });
 
-    it('does not throw when the initial connect fails; ioredis keeps retrying in background', async () => {
+    it('không ném lỗi khi lần kết nối đầu thất bại; ioredis tiếp tục thử lại ở nền', async () => {
       const service = new RedisService(makeConfig({ REDIS_HOST: 'down' }));
       lastClient().connect.mockRejectedValue(new Error('connect ETIMEDOUT'));
 
@@ -143,8 +143,8 @@ describe('RedisService', () => {
     });
   });
 
-  describe('commands', () => {
-    it('get returns the stored string or null when the key is absent', async () => {
+  describe('các lệnh', () => {
+    it('get trả chuỗi đã lưu hoặc null khi không có khoá', async () => {
       const service = new RedisService(makeConfig({}));
       lastClient().get.mockResolvedValueOnce('v1').mockResolvedValueOnce(null);
 
@@ -153,7 +153,7 @@ describe('RedisService', () => {
       expect(lastClient().get).toHaveBeenCalledWith('k');
     });
 
-    it('ttl returns the remaining seconds and passes sentinel values through', async () => {
+    it('ttl trả số giây còn lại và giữ nguyên các giá trị đặc biệt', async () => {
       const service = new RedisService(makeConfig({}));
       lastClient()
         .ttl.mockResolvedValueOnce(42)
@@ -166,14 +166,14 @@ describe('RedisService', () => {
       expect(lastClient().ttl).toHaveBeenCalledWith('k');
     });
 
-    it('ttl rejects an empty key', async () => {
+    it('ttl từ chối khoá rỗng', async () => {
       const service = new RedisService(makeConfig({}));
 
       await expect(service.ttl('')).rejects.toBeInstanceOf(BadRequestException);
       expect(lastClient().ttl).not.toHaveBeenCalled();
     });
 
-    it('set uses EX when ttlSeconds is a positive number', async () => {
+    it('set dùng EX khi ttlSeconds là số dương', async () => {
       const service = new RedisService(makeConfig({}));
 
       await service.set('token', 'abc', 300);
@@ -181,7 +181,7 @@ describe('RedisService', () => {
       expect(lastClient().set).toHaveBeenCalledWith('token', 'abc', 'EX', 300);
     });
 
-    it('set omits expiry only when ttlSeconds is not provided', async () => {
+    it('set chỉ bỏ hạn dùng khi không truyền ttlSeconds', async () => {
       const service = new RedisService(makeConfig({}));
 
       await service.set('k', 'v', undefined);
@@ -195,14 +195,14 @@ describe('RedisService', () => {
       ['negative', -5],
       ['a numeric string', '300' as unknown as number],
       ['NaN', NaN],
-    ])('set rejects ttlSeconds when it is %s', async (_label, ttl) => {
+    ])('set từ chối ttlSeconds khi là %s', async (_label, ttl) => {
       const service = new RedisService(makeConfig({}));
 
       await expect(service.set('k', 'v', ttl)).rejects.toBeInstanceOf(BadRequestException);
       expect(lastClient().set).not.toHaveBeenCalled();
     });
 
-    it('set rejects a non-string value and an empty key', async () => {
+    it('set từ chối giá trị không phải chuỗi và khoá rỗng', async () => {
       const service = new RedisService(makeConfig({}));
 
       await expect(service.set('k', { a: 1 } as never)).rejects.toBeInstanceOf(BadRequestException);
@@ -210,14 +210,14 @@ describe('RedisService', () => {
       await expect(service.get('')).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('del returns 0 without touching Redis when no keys are given', async () => {
+    it('del trả 0 mà không chạm Redis khi không có khoá', async () => {
       const service = new RedisService(makeConfig({}));
 
       await expect(service.del()).resolves.toBe(0);
       expect(lastClient().del).not.toHaveBeenCalled();
     });
 
-    it('del forwards all keys and returns the deleted count', async () => {
+    it('del chuyển mọi khoá đi và trả số khoá đã xoá', async () => {
       const service = new RedisService(makeConfig({}));
 
       await expect(service.del('a', 'b')).resolves.toBe(2);
@@ -226,7 +226,7 @@ describe('RedisService', () => {
   });
 
   describe('onModuleDestroy', () => {
-    it('quits gracefully', async () => {
+    it('thoát êm', async () => {
       const service = new RedisService(makeConfig({}));
 
       await service.onModuleDestroy();
@@ -235,7 +235,7 @@ describe('RedisService', () => {
       expect(lastClient().disconnect).not.toHaveBeenCalled();
     });
 
-    it('falls back to disconnect when quit rejects', async () => {
+    it('chuyển sang disconnect khi quit bị reject', async () => {
       const service = new RedisService(makeConfig({}));
       lastClient().quit.mockRejectedValue(new Error('closed'));
 
