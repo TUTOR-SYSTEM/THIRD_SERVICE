@@ -1,7 +1,7 @@
 import { describeError, formatErrorLog } from '@packages/helpers/describe-error.helper';
 
-describe('describeError (report F-37)', () => {
-  it('keeps name, message, code and address:port', () => {
+describe('describeError (báo cáo F-37)', () => {
+  it('giữ name, message, code và address:port', () => {
     const out = describeError({
       name: 'Error',
       message: 'connect ECONNREFUSED',
@@ -14,7 +14,7 @@ describe('describeError (report F-37)', () => {
     expect(out).toContain('target=10.0.0.5:6379');
   });
 
-  it('never logs Postgres detail values (PII)', () => {
+  it('không bao giờ ghi giá trị detail của Postgres vào log (thông tin cá nhân)', () => {
     const out = describeError({
       name: 'PostgresError',
       message: 'duplicate key value violates unique constraint',
@@ -28,20 +28,20 @@ describe('describeError (report F-37)', () => {
     expect(out).not.toContain('detail=');
   });
 
-  it('does not stringify objects as [object Object]', () => {
+  it('không biến object thành chuỗi [object Object]', () => {
     const out = describeError({ name: 'Error', message: 'x', code: { nested: true } });
     expect(out).not.toContain('[object Object]');
     expect(out).not.toContain('nested');
   });
 
-  it('handles primitives, null and undefined', () => {
+  it('xử lý được kiểu nguyên thuỷ, null và undefined', () => {
     expect(describeError(null)).toBe('null');
     expect(describeError(undefined)).toBe('undefined');
     expect(describeError('boom')).toBe('boom');
     expect(describeError(42)).toBe('42');
   });
 
-  it('includes nested cause and AggregateError members', () => {
+  it('bao gồm cause lồng nhau và các lỗi thành viên của AggregateError', () => {
     const out = describeError({
       name: 'AggregateError',
       message: 'all failed',
@@ -56,7 +56,7 @@ describe('describeError (report F-37)', () => {
     expect(out).toContain('cause=(Error: inner)');
   });
 
-  it('strips bound SQL params through formatErrorLog', () => {
+  it('bỏ tham số SQL đã bind qua formatErrorLog', () => {
     const out = formatErrorLog('[X]', new Error('Failed query: select 1\nparams: secret@x.com'));
     expect(out).not.toContain('secret@x.com');
   });

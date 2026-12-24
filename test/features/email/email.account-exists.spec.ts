@@ -46,13 +46,13 @@ describe('EmailRpcController.sendAccountExists (email.sendAccountExists)', () =>
     rpc = new EmailRpcController(emailService as unknown as EmailService);
   });
 
-  it('is bound to the email.sendAccountExists message pattern', () => {
+  it('được gắn với message pattern email.sendAccountExists', () => {
     expect(
       Reflect.getMetadata(PATTERN_METADATA, EmailRpcController.prototype.sendAccountExists),
     ).toEqual(['email.sendAccountExists']);
   });
 
-  it('forwards a valid payload to EmailService.sendAccountExistsMail', async () => {
+  it('chuyển payload hợp lệ tới EmailService.sendAccountExistsMail', async () => {
     const payload = payloadPipe('sendAccountExists').transform({
       to: 'lan@x.dev',
       email: 'lan@x.dev',
@@ -66,7 +66,7 @@ describe('EmailRpcController.sendAccountExists (email.sendAccountExists)', () =>
     });
   });
 
-  it('rejects a malformed recipient', () => {
+  it('từ chối địa chỉ người nhận sai định dạng', () => {
     expect(() =>
       payloadPipe('sendAccountExists').transform({ to: 'not-an-email', email: 'x@y.dev' }),
     ).toThrow();
@@ -82,7 +82,7 @@ describe('EmailService.sendAccountExistsMail', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('mails the owner with a login link and no secret', async () => {
+  it('gửi cho chủ tài khoản liên kết đăng nhập và không kèm bí mật nào', async () => {
     sendMock.mockResolvedValue({ messageId: 'msg_9' });
     const service = new EmailService(makeConfig(baseConfig));
     await service.sendAccountExistsMail({
@@ -99,7 +99,7 @@ describe('EmailService.sendAccountExistsMail', () => {
 });
 
 describe('renderAccountExistsEmail', () => {
-  it('escapes every interpolated value', () => {
+  it('escape mọi giá trị được chèn vào', () => {
     const { html } = renderAccountExistsEmail({
       displayName: '<img src=x onerror=alert(1)>',
       email: '"><script>@x.dev',

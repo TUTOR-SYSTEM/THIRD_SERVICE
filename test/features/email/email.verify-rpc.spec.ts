@@ -26,13 +26,13 @@ describe('EmailRpcController.sendVerifyEmail (email.sendVerifyEmail)', () => {
     rpc = new EmailRpcController(emailService as unknown as EmailService);
   });
 
-  it('is bound to the email.sendVerifyEmail message pattern', () => {
+  it('được gắn với message pattern email.sendVerifyEmail', () => {
     expect(
       Reflect.getMetadata(PATTERN_METADATA, EmailRpcController.prototype.sendVerifyEmail),
     ).toEqual(['email.sendVerifyEmail']);
   });
 
-  it('forwards a valid payload to EmailService.sendVerifyEmail and returns its result', async () => {
+  it('chuyển payload hợp lệ tới EmailService.sendVerifyEmail và trả về kết quả', async () => {
     const pipe = payloadPipe('sendVerifyEmail');
     const payload = pipe.transform({
       to: 'new@x.dev',
@@ -48,7 +48,7 @@ describe('EmailRpcController.sendVerifyEmail (email.sendVerifyEmail)', () => {
     });
   });
 
-  it("defaults a missing or null displayName to ''", async () => {
+  it("mặc định displayName bị thiếu hoặc null thành ''", async () => {
     const pipe = payloadPipe('sendVerifyEmail');
 
     for (const displayName of [undefined, null]) {
@@ -81,14 +81,14 @@ describe('EmailRpcController.sendVerifyEmail (email.sendVerifyEmail)', () => {
     ],
     ['non-string displayName', { to: 'a@tutor.dev', verifyToken: VALID_TOKEN, displayName: 42 }],
     ['null payload', null],
-  ])('rejects an invalid payload (%s) before reaching EmailService', (_label, bad) => {
+  ])('từ chối payload không hợp lệ (%s) trước khi tới EmailService', (_label, bad) => {
     const pipe = payloadPipe('sendVerifyEmail');
 
     expect(() => pipe.transform(bad)).toThrow();
     expect(emailService.sendVerifyEmail).not.toHaveBeenCalled();
   });
 
-  it('accepts displayName at exactly 200 chars', () => {
+  it('chấp nhận displayName đúng 200 ký tự', () => {
     const pipe = payloadPipe('sendVerifyEmail');
     expect(() =>
       pipe.transform({ to: 'a@tutor.dev', verifyToken: VALID_TOKEN, displayName: 'x'.repeat(200) }),

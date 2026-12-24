@@ -15,11 +15,11 @@ const full = {
 };
 
 describe('S3ClientProvider', () => {
-  it('is registered under the S3_CLIENT token and injects ConfigService', () => {
+  it('được đăng ký với token S3_CLIENT và inject ConfigService', () => {
     expect(S3ClientProvider).toMatchObject({ provide: S3_CLIENT, inject: [ConfigService] });
   });
 
-  it('builds an S3Client against the R2 endpoint with path-style addressing and region "auto"', async () => {
+  it('tạo S3Client tới endpoint R2 với path-style và region "auto"', async () => {
     const factory = (S3ClientProvider as { useFactory: (c: ConfigService) => S3Client }).useFactory;
 
     const client = factory(makeConfig(full));
@@ -29,7 +29,7 @@ describe('S3ClientProvider', () => {
     expect(client.config.forcePathStyle).toBe(true);
   });
 
-  it.each(Object.keys(full))('returns null (no throw) when %s is missing', (missing) => {
+  it.each(Object.keys(full))('trả null (không ném lỗi) khi thiếu %s', (missing) => {
     const factory = (S3ClientProvider as { useFactory: (c: ConfigService) => S3Client }).useFactory;
     const values = { ...full, [missing]: undefined };
 
