@@ -138,6 +138,26 @@ describe('UploadService', () => {
       });
     });
 
+    it.each(['png', 'webp'] as const)(
+      'đổ nền trắng cho vùng trong suốt của ảnh %s',
+      async (format) => {
+        const { s3, send } = makeS3();
+        const transparent = await sharp({
+          create: { width: 8, height: 8, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+        })
+          .toFormat(format)
+          .toBuffer();
+
+        await new UploadService(s3, config).upload(
+          file({ originalname: `a.${format}`, mimetype: `image/${format}`, buffer: transparent }),
+          'avatars',
+        );
+
+        const pixels = await sharp(send.mock.calls[0][0].input.Body).raw().toBuffer();
+        expect([...pixels.subarray(0, 3)]).toEqual([255, 255, 255]);
+      },
+    );
+
     it('không phóng to ảnh nhỏ hơn giới hạn', async () => {
       const { s3, send } = makeS3();
       const small = await pngBuffer(200, 100);

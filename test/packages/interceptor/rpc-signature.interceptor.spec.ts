@@ -57,9 +57,12 @@ describe('chính sách requiresRpcSignature', () => {
     expect(requiresRpcSignature('redis.delByPrefix', { prefix: 'session:u1:' })).toBe(true);
   });
 
-  it('không yêu cầu chữ ký cho khoá không nhạy cảm', () => {
-    expect(requiresRpcSignature('redis.set', { key: 'cache:x', value: 'x' })).toBe(false);
-    expect(requiresRpcSignature('redis.getdel', { key: 'cache:x' })).toBe(false);
+  it('yêu cầu chữ ký cả với khoá ngoài danh sách nhạy cảm (allow-list, S-05)', () => {
+    expect(requiresRpcSignature('redis.set', { key: 'cache:x', value: 'x' })).toBe(true);
+    expect(requiresRpcSignature('redis.getdel', { key: 'cache:x' })).toBe(true);
+    expect(requiresRpcSignature('redis.get', { key: 'cache:x' })).toBe(true);
+    expect(requiresRpcSignature('redis.get', { key: 'session:u1:s1' })).toBe(false);
+    expect(requiresRpcSignature('upload.owner', { key: 'uploads/a.jpg' })).toBe(true);
   });
 
   it('luôn yêu cầu chữ ký với email', () => {
@@ -104,11 +107,13 @@ describe('RpcSignatureInterceptor', () => {
     await expect(run(interceptor, 'email.sendPasswordResetOtp', signed)).resolves.toBe('handled');
   });
 
-  it('cho đọc phiên chưa ký và khoá không nhạy cảm đi qua', async () => {
+  it('chỉ cho đọc phiên chưa ký đi qua', async () => {
     await expect(run(interceptor, 'redis.exists', { key: 'session:u1:s1' })).resolves.toBe(
       'handled',
     );
-    await expect(run(interceptor, 'redis.get', { key: 'cache:x' })).resolves.toBe('handled');
+    await expect(run(interceptor, 'redis.get', { key: 'cache:x' })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('từ chối redis.del chưa ký trên bộ đếm giới hạn (báo cáo F-23)', async () => {

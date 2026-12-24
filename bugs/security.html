@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lỗi bảo mật - third</title><style>
+:root{--bg:#fff;--fg:#1d2127;--mut:#636b76;--line:#d9dde3;--head:#f3f5f8;--code:#eef0f4;
+--red:#b42318;--redb:#fee4e2;--amb:#93540a;--ambb:#fdefd0;--blu:#1d4f91;--blub:#dceafc;--grn:#067647;--grnb:#d7f5e3}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e4e7eb;--mut:#98a1ad;--line:#2f343c;--head:#1d2026;--code:#242830;
+--red:#ffb4ab;--redb:#4a1d1a;--amb:#f7cd7c;--ambb:#443011;--blu:#a9ccfa;--blub:#1a3152;--grn:#8fe0b4;--grnb:#123c2a}}
+body{margin:24px;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,"Segoe UI",sans-serif}
+h1{font-size:22px;margin:0 0 4px}h4{margin:10px 0 4px}
+p{margin:4px 0}ul,ol{margin:4px 0;padding-left:18px}.mut{color:var(--mut)}
+code{background:var(--code);border-radius:3px;padding:0 3px;font-size:12px;overflow-wrap:anywhere}
+a{color:var(--blu)}.wrap{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;min-width:1200px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--head)}
+.badge{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.cao{color:var(--red);background:var(--redb)}.tb{color:var(--amb);background:var(--ambb)}.thap{color:var(--blu);background:var(--blub)}
+.open{color:var(--red);background:var(--redb)}.done{color:var(--grn);background:var(--grnb)}.part{color:var(--amb);background:var(--ambb)}
+summary{cursor:pointer;color:var(--mut);margin-top:6px}
+</style></head><body>
+<h1>Lỗi bảo mật - third</h1>
+<p>7 mục · Chưa sửa: 3 · Sửa một phần: 0 · Đã sửa: 4 · <a href="bugs.html">Lỗi chức năng</a></p>
+<div class="mut"><p>Nhãn <b>Kiểm chứng</b>: <code>đã chạy</code> = đã tái hiện bằng lệnh; <code>đọc code</code> = suy ra từ mã nguồn, chưa tái hiện lúc chạy; <code>cần xác nhận</code> = phụ thuộc cấu hình hạ tầng không có trong repo.</p><p>Trạng thái lấy theo file security.md, chưa đối chiếu lại với code. Cột "Step lỗi" suy ra từ mô tả trong báo cáo và mô tả hành vi trước khi sửa; chưa chạy lại.</p></div>
+<div class="wrap"><table><thead><tr><th>ID</th><th>Mức</th><th>Trạng thái</th><th style="width:34%">Mô tả</th><th style="width:24%">Step lỗi</th><th style="width:24%">Cách sửa</th></tr></thead>
+<tbody><tr id="S-01"><td><b>S-01</b></td>
+<td><span class="badge cao">Cao, nếu bucket công khai</span></td>
+<td><span class="badge open">Chưa sửa</span></td>
+<td><b>URL công khai bỏ qua kiểm tra quyền tải file</b><p><code>assertDownloadable</code> chỉ cho ADMIN hoặc người upload tải file, kể cả bài nộp trong <code>submissions/</code>. Nhưng <code>upload()</code> lại trả về <code>url = CLOUDFLARE_R2_PUBLIC_URL/&lt;key&gt;</code>. Nếu base URL này là domain public của bucket thì ai có link cũng đọc được file, không cần đăng nhập, không hết hạn.</p><p><b>Hậu quả:</b></p><p>link bị chuyển tiếp hoặc lọt vào log là lộ bài nộp và tài liệu vĩnh viễn (key là UUID nên khó đoán, nhưng không thu hồi được).</p><details><summary>Vị trí, kiểm chứng</summary><p><b>Vị trí:</b></p><p><code>src/features/uploads/upload.service.ts:190</code>, <code>:221</code>, <code>:250-254</code></p><p><b>Kiểm chứng:</b></p><p>đọc code; cần xác nhận cấu hình bucket.</p></details></td>
+<td><ol><li>STUDENT tải lên bài nộp, nhận url = CLOUDFLARE_R2_PUBLIC_URL/&lt;key&gt;</li><li>Gửi link cho người không đăng nhập</li><li>Mở link trong cửa sổ ẩn danh</li><li>Nếu bucket public: tải được file, bỏ qua assertDownloadable</li></ol></td>
+<td><p>để bucket private, không trả public URL cho file riêng tư, chỉ cấp presigned URL (đã có <code>presignDownload</code>). Nếu cần URL public (ảnh đại diện) thì tách bucket hoặc prefix riêng. Kiểm tra trước xem FE, gateway, tutor có đang dùng <code>url</code> không.</p></td></tr>
+<tr id="S-02"><td><b>S-02</b></td>
+<td><span class="badge tb">Trung bình</span></td>
+<td><span class="badge open">Chưa sửa</span></td>
+<td><b>third dùng credential admin của RabbitMQ</b><p><code>init-acl.mjs</code> tạo user <code>third_svc</code> quyền tối thiểu và dùng <code>RABBITMQ_USER</code> làm tài khoản quản trị để gọi management API. Compose của third lại đưa chính tài khoản quản trị đó vào service. CLAUDE.md ghi đây là chủ ý (credential broker dùng chung).</p><p><b>Hậu quả:</b></p><p>nếu third bị chiếm, kẻ tấn công đọc được mọi queue (gồm payload có mật khẩu, OTP của service khác), xoá queue, tạo user.</p><details><summary>Vị trí, kiểm chứng</summary><p><b>Vị trí:</b></p><p><code>docker-compose.yml</code> (<code>RABBITMQ_USER</code>/<code>RABBITMQ_PASSWORD</code>), đối chiếu <code>docker/rabbitmq/init-acl.mjs</code></p><p><b>Kiểm chứng:</b></p><p>đọc code.</p><p><b>Liên quan:</b></p><p><code>../gateway/docker-compose.system.yml</code> (dòng 130-196) cho cả <code>gateway_svc</code>, <code>user_svc</code>, <code>tutor_svc</code>, <code>third_svc</code> kết nối bằng cùng <code>RABBITMQ_PASSWORD</code> với tài khoản admin, nên biết mật khẩu của một service là biết luôn mật khẩu admin (phát hiện khi review gateway).</p></details></td>
+<td><ol><li>Chiếm được container third và đọc env</li><li>Dùng RABBITMQ_USER/PASSWORD đăng nhập broker</li><li>Đọc mọi queue (mật khẩu, OTP), xoá queue, tạo user</li></ol></td>
+<td><p>dùng <code>third_svc</code> + <code>RABBITMQ_THIRD_PASSWORD</code>, và đặt mật khẩu riêng cho từng user service, khác mật khẩu admin.</p></td></tr>
+<tr id="S-03"><td><b>S-03</b></td>
+<td><span class="badge thap">Thấp</span></td>
+<td><span class="badge done">Đã sửa</span><details><summary>Ghi chú</summary><p>✅ Đã sửa (2026-12-24, chưa commit): <code>email.*</code> và <code>redis.set</code> trên khoá nhạy cảm (<code>session:</code>, <code>reset-password:</code>, <code>refresh:</code>…) bị lỗi thì ack và bỏ, không dead-letter. Cần làm trên broker: purge <code>third_queue.dlq</code> nếu còn message cũ, và xác nhận policy retention. Còn lại: <code>redis.del</code>/<code>redis.getdel</code> bị lỗi có tên khoá chứa token vẫn vào DLQ.</p></details></td>
+<td><b>DLQ giữ mật khẩu, OTP, token dạng plaintext</b><p>khi SMTP lỗi, <code>email.sendAccountCreated</code> (mật khẩu tạm) và <code>email.sendPasswordResetOtp</code> bị nack vào <code>third_queue.dlq</code>, nằm đó tối đa 1 giờ. Với DLQ tạo trước F-24, TTL chỉ có nếu đã chạy lệnh policy thủ công.</p><details><summary>Vị trí, kiểm chứng</summary><p><b>Vị trí:</b></p><p><code>src/packages/interceptor/rmq-ack.interceptor.ts:62-67</code>, <code>src/features/email/email.service.ts:92-113</code></p><p><b>Kiểm chứng:</b></p><p>đọc code.</p></details></td>
+<td><ol><li>Làm SMTP lỗi</li><li>Gọi email.sendAccountCreated hoặc email.sendPasswordResetOtp</li><li>Message bị nack vào third_queue.dlq</li><li>Mở DLQ: thấy mật khẩu tạm/OTP dạng plaintext (tối đa 1 giờ)</li></ol></td>
+<td><p>ack và bỏ (không dead-letter) các pattern <code>email.*</code>, vì message cũ không replay được (xem B-02). Xác nhận policy retention đã áp trên broker.</p></td></tr>
+<tr id="S-04"><td><b>S-04</b></td>
+<td><span class="badge thap">Thấp</span></td>
+<td><span class="badge open">Chưa sửa</span></td>
+<td><b>Khoá legacy làm mất tác dụng tách khoá theo cặp</b><p>responder chấp nhận bất kỳ khoá nào nó giữ cho mọi pattern. Khi <code>RPC_ACTOR_SECRET</code> còn được đặt, service nào giữ khoá này cũng ký được mọi lệnh, gồm <code>role: 'ADMIN'</code> và <code>email.*</code>. Ngay cả khi đã bỏ khoá legacy, khoá <code>tutor|third</code> hay <code>third|user</code> vẫn ký được <code>role: 'ADMIN'</code>.</p><details><summary>Vị trí, kiểm chứng</summary><p><b>Vị trí:</b></p><p><code>src/packages/helpers/rpc-keys.helper.ts:64-68</code></p><p><b>Kiểm chứng:</b></p><p>đọc code.</p></details></td>
+<td><ol><li>Lấy khoá RPC mà một service đang giữ (RPC_ACTOR_SECRET hoặc khoá theo cặp)</li><li>Ký message với role: ADMIN hoặc pattern email.*</li><li>Publish vào third_queue</li><li>third chấp nhận</li></ol></td>
+<td><p>đặt đủ khoá theo cặp ở mọi service rồi gỡ <code>RPC_ACTOR_SECRET</code>. Muốn chặt hơn thì ràng buộc khoá nào được gọi pattern hoặc role nào.</p></td></tr>
+<tr id="S-05"><td><b>S-05</b></td>
+<td><span class="badge thap">Thấp</span></td>
+<td><span class="badge done">Đã sửa</span><details><summary>Ghi chú</summary><p>✅ Đã sửa (2026-12-24, chưa commit, cả bốn repo): <code>redis.*</code> chuyển sang allow-list (chỉ đọc <code>session:*</code> không cần ký), <code>upload.owner</code> phải ký. Deploy <code>gateway</code>, <code>user</code>, <code>tutor</code> trước <code>third</code>.</p></details></td>
+<td><b>Pattern RPC không cần chữ ký vẫn mở cho mọi publisher</b><p>ai publish được vào <code>third_queue</code> thì đọc/ghi/xoá được mọi key Redis ngoài danh sách nhạy cảm, đọc <code>session:*</code> (cần biết userId và sid), tra chủ sở hữu file qua <code>upload.owner</code>. Chính sách là deny-list nên họ key mới mặc định là mở. Các họ key hiện thấy trong <code>user</code> đều đã nằm trong danh sách.</p><p><b>Hậu quả:</b></p><p>dò chủ file, hoặc làm đầy Redis (64KB mỗi key, TTL tới 30 ngày).</p><details><summary>Vị trí, kiểm chứng</summary><p><b>Vị trí:</b></p><p><code>src/packages/helpers/redis-keys.policy.ts:107-114</code>, <code>src/features/uploads/upload.rpc.controller.ts:113-116</code></p><p><b>Kiểm chứng:</b></p><p>đọc code.</p></details></td>
+<td><ol><li>Có quyền publish vào third_queue</li><li>Gửi redis.get/set/del không ký trên key ngoài danh sách nhạy cảm, hoặc upload.owner</li><li>third thực hiện: đọc session:*, tra chủ file, ghi đầy Redis</li></ol></td>
+<td><p>chuyển sang allow-list cho key không cần ký; ký <code>upload.owner</code>.</p></td></tr>
+<tr id="S-06"><td><b>S-06</b></td>
+<td><span class="badge thap">Thấp</span></td>
+<td><span class="badge done">Đã sửa</span><details><summary>Ghi chú</summary><p>✅ Đã sửa (2026-12-24, chưa commit): <code>IpRateLimitGuard</code> chạy trước <code>JwtAuthGuard</code>, 300 request/60s mỗi IP, fail open khi Redis hỏng. Nếu third đứng sau proxy phải đặt <code>TRUST_PROXY</code>, không thì mọi người chung một giới hạn.</p></details></td>
+<td><b>Request chưa xác thực không bị rate limit</b><p><code>JwtAuthGuard</code> chạy trước <code>TokenBucketGuard</code>, nên request thiếu hoặc sai token bị 401 trước khi tới bộ đếm. Có thể gửi dồn token rác không giới hạn; token hợp lệ chữ ký nhưng session đã thu hồi còn kéo theo một lần gọi Redis mỗi request.</p><details><summary>Vị trí, kiểm chứng</summary><p><b>Vị trí:</b></p><p><code>src/app.module.ts:32-43</code></p><p><b>Kiểm chứng:</b></p><p>đọc code.</p></details></td>
+<td><ol><li>Gửi dồn request thiếu token hoặc token sai</li><li>JwtAuthGuard trả 401 trước TokenBucketGuard</li><li>Không request nào bị đếm, không bao giờ nhận 429</li></ol></td>
+<td><p>thêm giới hạn theo IP trước guard xác thực (hoặc ở proxy).</p></td></tr>
+<tr id="S-07"><td><b>S-07</b></td>
+<td><span class="badge thap">Thấp</span></td>
+<td><span class="badge done">Đã sửa</span><details><summary>Ghi chú</summary><p>✅ Đã sửa (2026-12-24, chưa commit): với STUDENT và TUTOR, bỏ <code>actionType</code>, <code>actionLabel</code>, <code>metadata</code> và <code>redirectUrl</code> ra ngoài; giữ đường dẫn nội bộ vì link bài tập đang dùng. Còn lại: tiêu đề và nội dung vẫn là chữ tự do; dòng đã lưu trước đó không bị sửa.</p></details></td>
+<td><b>STUDENT/TUTOR đặt tuỳ ý nút hành động trong thông báo</b><p>STUDENT gửi thông báo cho gia sư được đặt <code>actionType: 'PAYMENT'</code>, <code>actionLabel</code>, <code>redirectUrl</code>, <code>metadata</code> tuỳ ý. <code>redirectUrl</code> đã bị giới hạn nội bộ/allow-list, nhưng nội dung vẫn có thể giả làm yêu cầu thanh toán của hệ thống.</p><details><summary>Vị trí, kiểm chứng</summary><p><b>Vị trí:</b></p><p><code>src/features/notification/notification.service.ts:94-109</code></p><p><b>Kiểm chứng:</b></p><p>đọc code.</p></details></td>
+<td><ol><li>Đăng nhập STUDENT</li><li>Gửi thông báo cho gia sư với actionType: PAYMENT, actionLabel, redirectUrl, metadata</li><li>Gia sư thấy nút giống yêu cầu thanh toán của hệ thống</li></ol></td>
+<td><p>bỏ các field này với role không tin cậy.</p></td></tr></tbody></table></div>
+<h3>Dependency</h3><p><code>bun audit</code>: 4 cảnh báo mức moderate (<code>minimatch</code>, <code>glob</code>). Các đường phụ thuộc được in ra đều đi qua công cụ dev (eslint, jest, nest CLI, c8). Sửa bằng <code>bun update</code>.</p>
+</body></html>

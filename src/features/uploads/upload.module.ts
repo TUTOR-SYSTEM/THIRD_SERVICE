@@ -4,6 +4,7 @@ import { memoryStorage } from 'multer';
 import { UploadController } from './upload.controller';
 import { UploadRpcController } from './upload.rpc.controller';
 import { UploadService } from './upload.service';
+import { UploadRepository } from './upload.repository';
 import { S3ClientProvider } from './upload.provider';
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from './upload.constant';
 
@@ -22,7 +23,7 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from './upload.constant';
     }),
   ],
   controllers: [UploadController, UploadRpcController],
-  providers: [UploadService, S3ClientProvider],
+  providers: [UploadService, UploadRepository, S3ClientProvider],
   exports: [UploadService],
 })
 export class UploadModule {}

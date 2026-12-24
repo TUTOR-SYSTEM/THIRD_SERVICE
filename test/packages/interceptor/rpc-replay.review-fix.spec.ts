@@ -2,11 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
 import { requiresRpcSignature } from '@packages/helpers/redis-keys.policy';
 import { sealRpcIdentity } from '@packages/helpers/rpc-identity.helper';
-import {
-  RPC_REPLAY_TTL_SECONDS,
-  rpcReplayKey,
-  type RpcReplayClaim,
-} from '@packages/helpers/rpc-replay.helper';
+import { rpcReplayKey, type RpcReplayGuard } from '@packages/helpers/rpc-replay.helper';
 import { signRpcMessage } from '@packages/helpers/rpc-signature.helper';
 import { RpcIdentityInterceptor } from '@packages/interceptor/rpc-identity.interceptor';
 import { RpcSignatureInterceptor } from '@packages/interceptor/rpc-signature.interceptor';
@@ -23,15 +19,21 @@ function ctx(pattern: string, data: unknown) {
   } as never;
 }
 
-/** In-memory SET NX, like RedisService.claimOnce. */
-function memoryClaim(): RpcReplayClaim & { keys: Map<string, number> } {
-  const keys = new Map<string, number>();
-  const claim = (key: string, ttl: number) => {
-    if (keys.has(key)) return Promise.resolve(false);
-    keys.set(key, ttl);
-    return Promise.resolve(true);
+/** In-memory marker store, like RedisService.claimRpcMessage for first deliveries. */
+function memoryClaim(): RpcReplayGuard & { keys: Map<string, string> } {
+  const keys = new Map<string, string>();
+  return {
+    keys,
+    claim: (key) => {
+      if (keys.has(key)) return Promise.resolve('used');
+      keys.set(key, 'p:1');
+      return Promise.resolve('run');
+    },
+    done: (key) => {
+      keys.set(key, 'done');
+      return Promise.resolve();
+    },
   };
-  return Object.assign(claim, { keys });
 }
 
 const handler = () => ({ handle: () => of('handled') });
@@ -66,25 +68,26 @@ describe('Chống phát lại của RpcSignatureInterceptor', () => {
       lastValueFrom(interceptor.intercept(ctx('redis.del', { ...signed }), handler())),
     ).rejects.toThrow(new ForbiddenException('FORBIDDEN_RPC_REPLAY'));
 
-    const [[key, ttl]] = [...claim.keys.entries()];
+    const [[key, state]] = [...claim.keys.entries()];
     expect(key).toBe(rpcReplayKey('sig', signed.rpcSig as string));
     expect(key).not.toContain(signed.rpcSig as string);
-    expect(ttl).toBe(RPC_REPLAY_TTL_SECONDS);
+    expect(state).toBe('done');
   });
 
   it('không đụng kho chống phát lại với thông điệp không cần chữ ký', async () => {
     const claim = memoryClaim();
     const interceptor = new RpcSignatureInterceptor([SECRET], claim);
     await expect(
-      lastValueFrom(interceptor.intercept(ctx('redis.get', { key: 'cache:x' }), handler())),
+      lastValueFrom(interceptor.intercept(ctx('redis.get', { key: 'session:u1:s1' }), handler())),
     ).resolves.toBe('handled');
     expect(claim.keys.size).toBe(0);
   });
 
   it('từ chối (fail closed) khi kho chống phát lại không sẵn sàng', async () => {
-    const interceptor = new RpcSignatureInterceptor([SECRET], () =>
-      Promise.reject(new Error('ECONNREFUSED')),
-    );
+    const interceptor = new RpcSignatureInterceptor([SECRET], {
+      claim: () => Promise.reject(new Error('ECONNREFUSED')),
+      done: () => Promise.resolve(),
+    });
     await expect(
       lastValueFrom(interceptor.intercept(ctx('redis.del', message()), handler())),
     ).rejects.toThrow('ECONNREFUSED');

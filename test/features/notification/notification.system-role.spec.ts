@@ -10,6 +10,8 @@ describe('NotificationService: vai trò SYSTEM (dịch vụ nội bộ)', () => 
     createMany: jest.fn(),
     tutorOwnsClass: jest.fn(),
     tutorTeachesStudent: jest.fn(),
+    existingUserIds: jest.fn((ids: string[]) => Promise.resolve(ids)),
+    classExists: jest.fn().mockResolvedValue(true),
     studentIdsOfClass: jest.fn(),
   };
   const service = new NotificationService(repo as unknown as NotificationRepository);

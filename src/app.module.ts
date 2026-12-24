@@ -5,7 +5,7 @@ import { AppService } from './app.service';
 import { DatabaseModule } from './database/database.module';
 import { RedisModule } from './features/redis/redis.module';
 import { NotificationModule } from './features/notification/notification.module';
-import { JwtAuthGuard, LanguageGuard, TokenBucketGuard } from './packages/guards';
+import { IpRateLimitGuard, JwtAuthGuard, LanguageGuard, TokenBucketGuard } from './packages/guards';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { UploadModule } from './features/uploads/upload.module';
@@ -29,6 +29,11 @@ import { EmailModule } from './features/email/email.module';
   controllers: [AppController],
   providers: [
     AppService,
+    // First: limits per IP before authentication can reject the request.
+    {
+      provide: APP_GUARD,
+      useClass: IpRateLimitGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
