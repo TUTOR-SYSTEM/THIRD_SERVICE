@@ -112,3 +112,33 @@ describe('UploadService.deleteOwned (kiểm tra quyền sở hữu khi xoá qua 
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+describe('Học sinh xoá file bài làm (B-07)', () => {
+  const remove = (statuses: string[], role = 'STUDENT') => {
+    const { s3, send } = makeS3({ owner: 'user-1' });
+    const repo = { submissionStatuses: jest.fn().mockResolvedValue(statuses) };
+    const service = new UploadService(s3, config, undefined, repo as never);
+    return { send, run: service.deleteOwned('submissions/a.pdf', { userId: 'user-1', role }) };
+  };
+
+  it.each([[[]], [['GRADING']]])('cho xoá khi trạng thái là %j', async (statuses) => {
+    const { send, run } = remove(statuses);
+    await run;
+    expect(sentDelete(send)).toBe(true);
+  });
+
+  it.each([[['SUBMITTED']], [['GRADED']], [['RESUBMIT']], [['GRADING', 'GRADED']]])(
+    'chặn khi trạng thái là %j',
+    async (statuses) => {
+      const { send, run } = remove(statuses);
+      await expect(run).rejects.toMatchObject({ message: 'EXERCISE_NOT_GRADING' });
+      expect(sentDelete(send)).toBe(false);
+    },
+  );
+
+  it('không áp dụng cho ADMIN', async () => {
+    const { send, run } = remove(['GRADED'], 'ADMIN');
+    await run;
+    expect(sentDelete(send)).toBe(true);
+  });
+});

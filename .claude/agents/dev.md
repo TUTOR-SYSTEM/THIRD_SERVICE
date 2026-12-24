@@ -43,7 +43,7 @@ transactional email (Nodemailer over SMTP), in-app notifications (Postgres via D
   reference feature** in this repo (unlike `tutor-service`/`user`). Pick the shape that matches
   what you're building: `notification` (full controller→service→repository→module, the only
   Postgres-backed feature), `email` (stateless service wrapping Nodemailer SMTP, no repo), or `uploads`
-  (provider/interface pattern around an S3 client, no repo, no Zod entities).
+  (provider/interface pattern around an S3 client, no repo, no Zod entities (exception: `upload.repository.ts`, a read-only lookup of tutor's `exercises` for the delete rule)).
 - For scaffolding, prefer the `generate-*` skills (via the Skill tool) — they've been adapted to
   this repo's real shapes, not copied from `tutor-service`/`user`.
 

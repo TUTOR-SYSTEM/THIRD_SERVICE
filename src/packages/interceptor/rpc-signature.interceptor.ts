@@ -6,13 +6,15 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { RmqContext } from '@nestjs/microservices';
-import { Observable, from, mergeMap } from 'rxjs';
+import { Observable } from 'rxjs';
 import { requiresRpcSignature } from '@packages/helpers/redis-keys.policy';
 import { stripRpcSignature, verifyRpcSignature } from '@packages/helpers/rpc-signature.helper';
 import {
-  RPC_REPLAY_TTL_SECONDS,
-  type RpcReplayClaim,
+  isRedelivered,
+  type RpcReplayGuard,
   rpcReplayKey,
+  rpcVerificationTime,
+  runOnce,
 } from '@packages/helpers/rpc-replay.helper';
 
 /** Plain handler name, such as `redis.get`. */
@@ -22,13 +24,14 @@ const PLAIN_PATTERN = /^[A-Za-z0-9_.-]+$/;
  * Responder side of rpcSig (see rpc-signature.helper.ts). Refuses a message the policy requires to
  * be signed when its signature is missing, stale or wrong, and removes the signature fields before
  * the handler runs. Registered after RpcIdentityInterceptor; the two rules cover disjoint patterns.
- * With `claim` set, each signature is honoured once (replay guard); a resend gets 403.
+ * With `guard` set, each signature is honoured once (replay guard); a resend gets 403, except a
+ * broker redelivery of a message that never finished.
  */
 @Injectable()
 export class RpcSignatureInterceptor implements NestInterceptor {
   constructor(
     private readonly secrets: string[],
-    private readonly claim?: RpcReplayClaim,
+    private readonly guard?: RpcReplayGuard,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -45,17 +48,15 @@ export class RpcSignatureInterceptor implements NestInterceptor {
       stripRpcSignature(data);
       return next.handle();
     }
-    if (!this.secrets.some((secret) => verifyRpcSignature(pattern, data, secret))) {
+    const redelivered = !!this.guard && isRedelivered(rpc.getContext<RmqContext>());
+    const signedAt = (data as { rpcSigTs?: unknown } | undefined)?.rpcSigTs;
+    const now = rpcVerificationTime(signedAt, redelivered);
+    if (!this.secrets.some((secret) => verifyRpcSignature(pattern, data, secret, now))) {
       throw new ForbiddenException('FORBIDDEN_RPC_SIGNATURE');
     }
     const sig = (data as { rpcSig: string }).rpcSig;
     stripRpcSignature(data);
-    if (!this.claim) return next.handle();
-    return from(this.claim(rpcReplayKey('sig', sig), RPC_REPLAY_TTL_SECONDS)).pipe(
-      mergeMap((fresh) => {
-        if (!fresh) throw new ForbiddenException('FORBIDDEN_RPC_REPLAY');
-        return next.handle();
-      }),
-    );
+    if (!this.guard) return next.handle();
+    return runOnce(this.guard, rpcReplayKey('sig', sig), redelivered, () => next.handle());
   }
 }

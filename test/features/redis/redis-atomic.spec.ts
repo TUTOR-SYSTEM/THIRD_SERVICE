@@ -17,15 +17,18 @@ describe('Các hàm nguyên tử của RedisService', () => {
     await service.onModuleDestroy();
   });
 
-  it('claimOnce dùng SET NX EX và cho biết lần gọi này có tạo khoá hay không', async () => {
-    const spy = jest
-      .spyOn(service.client, 'set')
-      .mockResolvedValueOnce('OK' as never)
-      .mockResolvedValueOnce(null as never);
+  it('claimRpcMessage chạy script nguyên tử với cờ giao lại, TTL và số lần tối đa', async () => {
+    const spy = jest.spyOn(service.client, 'eval').mockResolvedValue('run' as never);
 
-    await expect(service.claimOnce('rpc-replay:sig:a', 600)).resolves.toBe(true);
-    await expect(service.claimOnce('rpc-replay:sig:a', 600)).resolves.toBe(false);
-    expect(spy).toHaveBeenCalledWith('rpc-replay:sig:a', '1', 'EX', 600, 'NX');
+    await expect(service.claimRpcMessage('rpc-replay:sig:a', true, 600, 3)).resolves.toBe('run');
+    expect(spy).toHaveBeenCalledWith(expect.any(String), 1, 'rpc-replay:sig:a', '1', '600', '3');
+  });
+
+  it('completeRpcMessage đánh dấu done kèm TTL', async () => {
+    const spy = jest.spyOn(service.client, 'set').mockResolvedValue('OK' as never);
+
+    await service.completeRpcMessage('rpc-replay:sig:a', 600);
+    expect(spy).toHaveBeenCalledWith('rpc-replay:sig:a', 'done', 'EX', 600);
   });
 
   it('getdel dùng GETDEL để đọc và xoá trong một bước nguyên tử', async () => {

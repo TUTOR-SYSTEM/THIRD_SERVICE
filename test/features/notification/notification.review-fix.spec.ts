@@ -98,6 +98,8 @@ describe('F-13 quyền tạo theo vai trò', () => {
       createMany: jest.fn().mockResolvedValue([{ id: 'n' }]),
       tutorOwnsClass: jest.fn().mockResolvedValue(true),
       tutorTeachesStudent: jest.fn().mockResolvedValue(true),
+      existingUserIds: jest.fn((ids: string[]) => Promise.resolve(ids)),
+      classExists: jest.fn().mockResolvedValue(true),
       studentIdsOfClass: jest.fn().mockResolvedValue([]),
     };
     const rpc = new NotificationRpcController(new NotificationService(repo as never));
