@@ -15,11 +15,11 @@ Use this when the feature owns a Postgres table.
   `new ZodValidationPipe<Dto>(schema)`, reads `@CurrentUser() user: JwtGuardUser`.
 - Service: validates FK-shaped ids with `checkUuidValid` (see `createNotificationService`
   checking `senderId`/`classId`/`studentId`) and throws `BadRequestException`/`NotFoundException`
-  — there is no `row.tutorId !== userId` ownership model. Scoping differs per method:
+  — there is no `row.tutorId !== userId` ownership model. Before inserting, create also checks that `senderId`/`userId`/`studentId` exist in `users` and `classId` in `classes` (400 `USER_NOT_FOUND`/`CLASS_NOT_FOUND`), because `RpcExceptionFilter` does not map FK errors (they become 500 + DLQ); do the same for any new FK written through RPC. Callers other than ADMIN/SYSTEM lose `actionType`/`actionLabel`/`metadata` and any external `redirectUrl` (`withoutActionFields`, S-07). Scoping differs per method:
   `findById` (getById), `markAsRead`, `markAllAsRead` and `delete` are all **recipient-only**
   (`user_id = userId`, even for ADMIN; other users' rows 404; a sender cannot read/delete a row
   addressed to someone else). `findAll` lists rows received plus unaddressed rows the caller sent
-  (`visibleTo`). The HTTP
+  (`visibleTo`; only legacy rows now, since create returns 400 `NOTIFICATION_NO_RECIPIENT` when nobody would receive it). The HTTP
   controller always passes `user.id`, and gateway's `notification.getById|markAsRead|delete` payloads
   carry `userId`. Keep that when adding notification endpoints. Also
   exposes an internal fire-and-forget method (`createInternal`) meant to be called from other
@@ -45,7 +45,7 @@ and its methods take plain TS object params, not Zod-validated DTOs. `EmailContr
 exposes only a test route (ADMIN only via `AdminRoleGuard`); real send methods (`sendPasswordResetOtpMail`) are called
 from service code, not routed through HTTP.
 
-## Shape 3 — provider/interface, no repository, no entities (`uploads`)
+## Shape 3 — provider/interface, no repository, no entities (exception: `upload.repository.ts`, a read-only lookup of tutor's `exercises` for the delete rule) (`uploads`)
 
 `{name}.controller.ts` → `{name}.service.ts`, plus a `{name}.provider.ts` (an injectable
 `Provider` token like `S3_CLIENT` built with a `useFactory`) and a `{name}.interface.ts` (plain
@@ -90,7 +90,7 @@ Upload limits: Multer (`UploadModule`) caps files at `MAX_UPLOAD_BYTES` (10MB, 5
 with `stream.pipeline` (never bare `pipe`).
 
 Upload delete: `DELETE /upload/delete/:key` runs `UploadService.deleteOwned` (ADMIN or the uploader via
-owner metadata; the gateway `authorized` flag does not grant delete). Clients must URL-encode the key
+owner metadata; the gateway `authorized` flag does not grant delete; a STUDENT's submitted file only while its exercise is `GRADING`, else 403 `EXERCISE_NOT_GRADING`). RPC `upload.delete` allows ADMIN and STUDENT. Clients must URL-encode the key
 (`uploads%2Fx.jpg`); a raw `/` is a 404. Notifications: `NotificationService` adds `detailUrl` to
 responses (`notification.detail-url.ts`): the sender's `redirectUrl` if safe (internal path, or https host in
 `NOTIFICATION_REDIRECT_HOSTS`), else a per-type page.
@@ -100,7 +100,7 @@ pdf, PK-zip family, OLE2, mp4 `ftyp`, mp3, txt without NUL) in addition to the e
 runs with `limitInputPixels: MAX_IMAGE_PIXELS` (40MP); a missing `originalname` is a 400. The per-user quota
 uses `RedisService.incrByWithWindow` (atomic Lua INCRBY+EXPIRE) — don't go back to separate incrby/expire.
 
-Upload gotcha: `UploadService.upload` always re-encodes images to JPEG via Sharp, so the stored
+Upload gotcha: `UploadService.upload` always re-encodes images to JPEG via Sharp (transparency is flattened onto white; an animated GIF keeps only its first frame), so the stored
 key ends in `.jpg` and the returned `mimetype` is `image/jpeg` (not the original); non-images keep
 their original extension (`bin` if none).
 

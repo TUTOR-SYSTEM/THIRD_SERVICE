@@ -27,13 +27,17 @@ export class TokenBucketGuard implements CanActivate {
     this.client = redisService.client;
   }
 
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const options =
+  protected resolveOptions(context: ExecutionContext): ThrottleOptions {
+    return (
       this.reflector.getAllAndOverride<ThrottleOptions>(THROTTLE_KEY, [
         context.getHandler(),
         context.getClass(),
-      ]) ?? DEFAULT_THROTTLE;
+      ]) ?? DEFAULT_THROTTLE
+    );
+  }
 
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const options = this.resolveOptions(context);
     const request = context.switchToHttp().getRequest<Request>();
     const key = this.buildKey(request);
     const now = Math.floor(Date.now() / 1000);
@@ -66,7 +70,7 @@ export class TokenBucketGuard implements CanActivate {
     return true;
   }
 
-  private buildKey(request: Request): string {
+  protected buildKey(request: Request): string {
     const user = (request as unknown as Record<string, unknown>).user as
       { id?: string } | undefined;
     const identifier = user?.id ?? request.ip ?? 'anonymous';
