@@ -6,29 +6,32 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { RmqContext } from '@nestjs/microservices';
-import { Observable, from, mergeMap } from 'rxjs';
+import { Observable } from 'rxjs';
 import {
   carriesIdentity,
   stripRpcIdentitySeal,
   verifyRpcIdentity,
 } from '@packages/helpers/rpc-identity.helper';
 import {
-  RPC_REPLAY_TTL_SECONDS,
-  type RpcReplayClaim,
+  isRedelivered,
+  type RpcReplayGuard,
   rpcReplayKey,
+  rpcVerificationTime,
+  runOnce,
 } from '@packages/helpers/rpc-replay.helper';
 
 /**
  * Responder side of the identity seal (see rpc-identity.helper.ts). A message that names a user or a
  * role is honoured only when it was sealed with RPC_ACTOR_SECRET; anything else gets 403. The seal
- * fields are removed before the handler runs. With `claim` set, each seal is honoured once (its
- * `identityBind` covers the pattern and payload), so a resent message gets 403.
+ * fields are removed before the handler runs. With `guard` set, each seal is honoured once (its
+ * `identityBind` covers the pattern and payload), so a resent message gets 403, except a broker
+ * redelivery of a message that never finished.
  */
 @Injectable()
 export class RpcIdentityInterceptor implements NestInterceptor {
   constructor(
     private readonly secrets: string[],
-    private readonly claim?: RpcReplayClaim,
+    private readonly guard?: RpcReplayGuard,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -37,17 +40,15 @@ export class RpcIdentityInterceptor implements NestInterceptor {
     const data = rpc.getData<unknown>();
     if (!carriesIdentity(data)) return next.handle();
     const pattern = rpc.getContext<RmqContext>().getPattern();
-    if (!this.secrets.some((secret) => verifyRpcIdentity(pattern, data, secret))) {
+    const redelivered = !!this.guard && isRedelivered(rpc.getContext<RmqContext>());
+    const signedAt = (data as { identitySigTs?: unknown }).identitySigTs;
+    const now = rpcVerificationTime(signedAt, redelivered);
+    if (!this.secrets.some((secret) => verifyRpcIdentity(pattern, data, secret, now))) {
       throw new ForbiddenException('FORBIDDEN_RPC_IDENTITY');
     }
     const bind = (data as { identityBind: string }).identityBind;
     stripRpcIdentitySeal(data);
-    if (!this.claim) return next.handle();
-    return from(this.claim(rpcReplayKey('id', bind), RPC_REPLAY_TTL_SECONDS)).pipe(
-      mergeMap((fresh) => {
-        if (!fresh) throw new ForbiddenException('FORBIDDEN_RPC_REPLAY');
-        return next.handle();
-      }),
-    );
+    if (!this.guard) return next.handle();
+    return runOnce(this.guard, rpcReplayKey('id', bind), redelivered, () => next.handle());
   }
 }

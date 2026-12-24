@@ -71,6 +71,8 @@ describe('NotificationService (bổ sung)', () => {
     create: jest.fn(),
     createMany: jest.fn(),
     findById: jest.fn(),
+    existingUserIds: jest.fn((ids: string[]) => Promise.resolve(ids)),
+    classExists: jest.fn().mockResolvedValue(true),
     studentIdsOfClass: jest.fn(),
     tutorTeachesStudent: jest.fn(),
   };
@@ -116,6 +118,8 @@ describe('NotificationService (bổ sung)', () => {
   });
 
   it('từ chối khi số người nhận vượt giới hạn', async () => {
+    repo.classExists.mockResolvedValue(true);
+    repo.existingUserIds.mockImplementation((ids: string[]) => Promise.resolve(ids));
     repo.studentIdsOfClass.mockResolvedValue(Array.from({ length: 2000 }, (_, i) => `s${i}`));
 
     await expect(

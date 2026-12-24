@@ -7,7 +7,7 @@ import { NotificationModule } from 'src/features/notification/notification.modul
 import { RedisModule } from 'src/features/redis/redis.module';
 import { UploadModule } from 'src/features/uploads/upload.module';
 import { DatabaseModule } from 'src/database/database.module';
-import { JwtAuthGuard, LanguageGuard, TokenBucketGuard } from '@packages/guards';
+import { JwtAuthGuard, LanguageGuard, TokenBucketGuard, IpRateLimitGuard } from '@packages/guards';
 
 jest.mock('uuid', () => ({ v4: () => 'test-uuid' }));
 
@@ -26,12 +26,12 @@ describe('Khai báo module', () => {
     );
   });
 
-  it('AppModule gắn guard toàn cục đúng thứ tự: JWT, ngôn ngữ, giới hạn tần suất', () => {
+  it('AppModule gắn guard toàn cục đúng thứ tự: IP, JWT, ngôn ngữ, giới hạn tần suất', () => {
     const guards = (meta('providers', AppModule) as { provide?: unknown; useClass?: unknown }[])
       .filter((p) => p.provide === APP_GUARD)
       .map((p) => p.useClass);
 
-    expect(guards).toEqual([JwtAuthGuard, LanguageGuard, TokenBucketGuard]);
+    expect(guards).toEqual([IpRateLimitGuard, JwtAuthGuard, LanguageGuard, TokenBucketGuard]);
   });
 
   it.each([

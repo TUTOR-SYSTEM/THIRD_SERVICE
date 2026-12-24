@@ -26,6 +26,7 @@ import { v4 as uuidv4 } from 'uuid';
 import sharp from 'sharp';
 import { ERROR_MESSAGES } from 'src/data/constants';
 import { RedisService } from '../redis/redis.service';
+import { UploadRepository } from './upload.repository';
 import {
   BLOCKED_MIMETYPES,
   DOCUMENT_CONTENT_TYPES,
@@ -78,6 +79,7 @@ export class UploadService implements OnModuleInit {
     private readonly s3: S3Client | null,
     private readonly configService: ConfigService,
     @Optional() private readonly redisService?: RedisService,
+    @Optional() private readonly uploadRepository?: UploadRepository,
   ) {
     this.bucket = this.configService.get<string>('CLOUDFLARE_R2_BUCKET', 'tutor');
   }
@@ -198,6 +200,8 @@ export class UploadService implements OnModuleInit {
           sharp(file.buffer, { limitInputPixels: MAX_IMAGE_PIXELS })
             .rotate()
             .resize(1920, 1920, { fit: 'inside', withoutEnlargement: true })
+            // JPEG has no alpha: without this, transparent areas come out black.
+            .flatten({ background: '#ffffff' })
             .jpeg({ quality: 80, mozjpeg: true })
             .toBuffer(),
         );
@@ -350,7 +354,23 @@ export class UploadService implements OnModuleInit {
     if (actor.role !== 'ADMIN' && (!owner || owner !== actor.userId)) {
       throw new ForbiddenException(ERROR_MESSAGES.PERMISSION_DENIED);
     }
+    if (actor.role === 'STUDENT') await this.assertSubmissionDeletable(key);
     await this.removeObject(key);
+  }
+
+  /**
+   * A file that is part of a submission may be removed by the student only while the tutor has the
+   * exercise in GRADING. A file not attached to any exercise (a draft) stays deletable.
+   */
+  private async assertSubmissionDeletable(key: string): Promise<void> {
+    // Fail closed: without the lookup we cannot tell a draft from submitted work.
+    if (!this.uploadRepository) {
+      throw new ServiceUnavailableException('Cannot verify the submission status');
+    }
+    const statuses = await this.uploadRepository.submissionStatuses(key);
+    if (statuses.some((status) => status !== 'GRADING')) {
+      throw new ForbiddenException(ERROR_MESSAGES.EXERCISE_NOT_GRADING);
+    }
   }
 
   async uploadMultiple(

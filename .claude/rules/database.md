@@ -17,7 +17,7 @@
 `tuitions`, `student_scores`, `ai_messages`, `attendances`, `exercises`, `conversations`,
 `conversation_participants`, `messages` — plus `users` and `grades`. This is the same schema
 `tutor-service` owns. But **this repo's only real feature-backed table is `notifications`**
-(`src/features/notification/*` is the only feature with a repository); nothing in
+(`src/features/notification/*` is the only feature that owns a table; `uploads` also has a read-only repository, see the B-07 exception below); nothing in
 `src/features/` queries `classes`, `sessions`, `curriculums`, etc.
 
 Treat the non-`notifications`/non-`users` tables here as **vestigial** — they exist in this
@@ -66,3 +66,9 @@ connect failed"). The module therefore strips the `default` key (`Object.fromEnt
 mirror but is unused: request logging was removed from third on 2026-11-28 (see
 `.claude/rules/conventions.md`). The `test_scenarios`/`test_runs`/`test_fixtures` tables and
 their enums were also removed with the test-scenario feature.
+
+## Read-only exception: `exercises` (B-07)
+
+`UploadRepository.submissionStatuses` reads `exercises` (owned by `tutor-service`): a STUDENT may
+delete a submitted file only while that exercise is `GRADING`. Read-only, never write it. A change to
+`exercise_urls` or `exercise_status` in tutor must be mirrored here.
