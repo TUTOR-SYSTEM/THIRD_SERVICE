@@ -30,7 +30,7 @@ describe('EmailService.sendVerifyEmail', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('sends a verify mail with the subject, sender and recipient', async () => {
+  it('gửi thư xác minh với đúng tiêu đề, người gửi và người nhận', async () => {
     sendMock.mockResolvedValue({ messageId: 'msg_v1' });
     const service = new EmailService(makeConfig(baseConfig));
 
@@ -47,7 +47,7 @@ describe('EmailService.sendVerifyEmail', () => {
     expect(payload.subject).toBe('Xác nhận địa chỉ email của bạn');
   });
 
-  it('builds the verify link on /verify-email with a URL-encoded token, in both html and text', async () => {
+  it('dựng liên kết xác minh trên /verify-email với token đã mã hoá URL, ở cả html và text', async () => {
     sendMock.mockResolvedValue({ messageId: 'x' });
     const service = new EmailService(
       makeConfig({ ...baseConfig, PASSWORD_RESET_URL_BASE: 'https://app.tutor.dev' }),
@@ -63,7 +63,7 @@ describe('EmailService.sendVerifyEmail', () => {
     expect(text).not.toContain('/reset-password');
   });
 
-  it('falls back to localhost:3000 for the link base when PASSWORD_RESET_URL_BASE is not configured', async () => {
+  it('dùng localhost:3000 làm URL gốc khi chưa cấu hình PASSWORD_RESET_URL_BASE', async () => {
     sendMock.mockResolvedValue({ messageId: 'x' });
     const service = new EmailService(makeConfig(baseConfig));
 
@@ -72,7 +72,7 @@ describe('EmailService.sendVerifyEmail', () => {
     expect(sendMock.mock.calls[0][0].text).toContain('http://localhost:3000/verify-email?token=t');
   });
 
-  it('states the 24-hour expiry in both html and text', async () => {
+  it('nêu thời hạn 24 giờ ở cả html và text', async () => {
     sendMock.mockResolvedValue({ messageId: 'x' });
     const service = new EmailService(makeConfig(baseConfig));
 
@@ -84,7 +84,7 @@ describe('EmailService.sendVerifyEmail', () => {
     expect(html).not.toContain('5 minutes');
   });
 
-  it('escapes HTML special characters in the display name but not in the plain-text body', async () => {
+  it('escape ký tự HTML đặc biệt trong tên hiển thị nhưng giữ nguyên ở bản văn bản thuần', async () => {
     sendMock.mockResolvedValue({ messageId: 'm' });
     const service = new EmailService(makeConfig(baseConfig));
     const name = `<img src=x onerror="alert(1)">&'`;
@@ -97,7 +97,7 @@ describe('EmailService.sendVerifyEmail', () => {
     expect(text).toContain(name);
   });
 
-  it('does not put the raw verify token anywhere except the link (token is URL-encoded in the link)', async () => {
+  it('chỉ để token xác minh trong liên kết (token được mã hoá URL)', async () => {
     sendMock.mockResolvedValue({ messageId: 'm' });
     const service = new EmailService(makeConfig(baseConfig));
     const token = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
@@ -109,7 +109,7 @@ describe('EmailService.sendVerifyEmail', () => {
     expect(text).toContain(`verify-email?token=${token}`);
   });
 
-  it('rethrows and logs when the transport rejects', async () => {
+  it('ghi log và ném lại lỗi khi transport từ chối', async () => {
     sendMock.mockRejectedValue(new Error('domain not verified'));
     const service = new EmailService(makeConfig(baseConfig));
 
@@ -119,7 +119,7 @@ describe('EmailService.sendVerifyEmail', () => {
     expect(Logger.prototype.error).toHaveBeenCalled();
   });
 
-  it('propagates transport exceptions from nodemailer', async () => {
+  it('truyền tiếp ngoại lệ transport từ nodemailer', async () => {
     sendMock.mockRejectedValue(new Error('ECONNRESET'));
     const service = new EmailService(makeConfig(baseConfig));
 

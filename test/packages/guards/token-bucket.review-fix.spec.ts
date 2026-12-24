@@ -21,21 +21,21 @@ const build = (evalImpl: jest.Mock) => {
   return { guard, ctx, request };
 };
 
-describe('TokenBucketGuard (review-fix)', () => {
+describe('TokenBucketGuard (sửa sau review)', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
   // F-14
-  it('fails open (allows the request) when redis eval rejects', async () => {
+  it('cho request qua (fail open) khi redis eval bị reject', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { guard, ctx } = build(jest.fn().mockRejectedValue(new Error('ECONNREFUSED')));
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
   });
 
   // F-14
-  it('fails open within a bounded time when redis eval never resolves', async () => {
+  it('cho qua trong thời gian giới hạn khi redis eval không bao giờ hoàn tất', async () => {
     jest.useFakeTimers();
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { guard, ctx } = build(jest.fn(() => new Promise(() => undefined)));
@@ -45,7 +45,7 @@ describe('TokenBucketGuard (review-fix)', () => {
   });
 
   // F-16
-  it('keys the bucket by route pattern, not the concrete path', async () => {
+  it('đặt khoá bucket theo mẫu route, không theo đường dẫn cụ thể', async () => {
     const evalMock = jest.fn().mockResolvedValue([1, 59, 60, 0]);
     const { guard, ctx } = build(evalMock);
     await guard.canActivate(ctx);
@@ -55,7 +55,7 @@ describe('TokenBucketGuard (review-fix)', () => {
   });
 
   // F-16 (still enforces limit)
-  it('still returns 429 when the bucket is empty', async () => {
+  it('vẫn trả 429 khi bucket đã cạn', async () => {
     const { guard, ctx } = build(jest.fn().mockResolvedValue([0, 0, 60, 3]));
     await expect(guard.canActivate(ctx)).rejects.toMatchObject({ status: 429 });
   });

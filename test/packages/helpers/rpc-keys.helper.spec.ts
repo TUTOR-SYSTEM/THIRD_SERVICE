@@ -9,8 +9,8 @@ const KEY_A = 'a'.repeat(MIN_RPC_KEY_LENGTH);
 const KEY_B = 'b'.repeat(MIN_RPC_KEY_LENGTH);
 const LEGACY = 'l'.repeat(MIN_RPC_KEY_LENGTH);
 
-describe('per-pair RPC keys (report F-27)', () => {
-  it('uses the pair key for the peer and the legacy key only as fallback', () => {
+describe('Khoá RPC theo từng cặp dịch vụ (báo cáo F-27)', () => {
+  it('dùng khoá của cặp cho đối tác, khoá cũ chỉ để dự phòng', () => {
     const env = {
       RPC_KEY_GATEWAY_THIRD: KEY_A,
       RPC_KEY_TUTOR_THIRD: KEY_B,
@@ -21,11 +21,11 @@ describe('per-pair RPC keys (report F-27)', () => {
     expect(rpcSecretFor('third', 'user', { RPC_ACTOR_SECRET: LEGACY })).toBe(LEGACY);
   });
 
-  it('throws when neither the pair key nor the legacy key is set', () => {
+  it('ném lỗi khi không đặt cả khoá cặp lẫn khoá cũ', () => {
     expect(() => rpcSecretFor('third', 'user', {})).toThrow('RPC_KEY_THIRD_USER must be set');
   });
 
-  it('gives a responder every key it holds, without the keys of other pairs', () => {
+  it('đưa cho bên phản hồi mọi khoá nó giữ, không gồm khoá của cặp khác', () => {
     const env = {
       RPC_KEY_GATEWAY_THIRD: KEY_A,
       RPC_KEY_TUTOR_THIRD: KEY_B,
@@ -34,14 +34,14 @@ describe('per-pair RPC keys (report F-27)', () => {
     expect(rpcSecretsFor('third', env)).toEqual([KEY_A, KEY_B]);
   });
 
-  it('boot check refuses missing or short keys', () => {
+  it('kiểm tra lúc khởi động từ chối khoá bị thiếu hoặc quá ngắn', () => {
     expect(() => assertRpcKeys('third', {})).toThrow('must be set');
     expect(() => assertRpcKeys('third', { RPC_KEY_GATEWAY_THIRD: 'short' })).toThrow(
       `at least ${MIN_RPC_KEY_LENGTH} characters`,
     );
   });
 
-  it('boot check accepts a set of valid pair keys', () => {
+  it('kiểm tra lúc khởi động chấp nhận bộ khoá cặp hợp lệ', () => {
     expect(assertRpcKeys('third', { RPC_KEY_GATEWAY_THIRD: `  ${KEY_A}  ` })).toEqual([KEY_A]);
   });
 });

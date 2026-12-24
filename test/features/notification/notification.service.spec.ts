@@ -30,8 +30,8 @@ describe('NotificationService', () => {
     jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
   });
 
-  describe('createNotificationService (validated path)', () => {
-    it('persists a notification whose ids are all valid UUIDs, one row per recipient', async () => {
+  describe('createNotificationService (luồng có kiểm tra)', () => {
+    it('lưu thông báo có mọi id là UUID hợp lệ, mỗi người nhận một dòng', async () => {
       repo.createMany.mockResolvedValue([{ id: 'n1' }]);
       repo.studentIdsOfClass.mockResolvedValue([OTHER, ID]);
       const input = dto({ userId: OTHER, classId: OTHER, studentId: OTHER });
@@ -45,7 +45,7 @@ describe('NotificationService', () => {
       ]);
     });
 
-    it('stores an unaddressed row when there is no recipient at all', async () => {
+    it('lưu một dòng không địa chỉ khi không có người nhận nào', async () => {
       repo.create.mockResolvedValue({ id: 'n0' });
       repo.studentIdsOfClass.mockResolvedValue([]);
 
@@ -55,11 +55,11 @@ describe('NotificationService', () => {
       expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ userId: null }));
     });
 
-    describe('TUTOR recipient rules', () => {
+    describe('quy tắc người nhận của TUTOR', () => {
       const tutorDto = (overrides: Record<string, unknown> = {}) =>
         dto({ type: 'STUDENT', ...overrides });
 
-      it('may notify a class it teaches and fans out to every enrolled student', async () => {
+      it('được gửi cho lớp mình dạy và phát tới mọi học sinh trong lớp', async () => {
         repo.tutorOwnsClass.mockResolvedValue(true);
         repo.studentIdsOfClass.mockResolvedValue([OTHER]);
         repo.createMany.mockResolvedValue([{ id: 'n2' }]);
@@ -69,7 +69,7 @@ describe('NotificationService', () => {
         expect(repo.createMany).toHaveBeenCalledWith([expect.objectContaining({ userId: OTHER })]);
       });
 
-      it('refuses a class it does not teach', async () => {
+      it('từ chối lớp mình không dạy', async () => {
         repo.tutorOwnsClass.mockResolvedValue(false);
 
         await expect(
@@ -79,7 +79,7 @@ describe('NotificationService', () => {
         expect(repo.create).not.toHaveBeenCalled();
       });
 
-      it('refuses a studentId or userId not enrolled in one of its classes', async () => {
+      it('từ chối studentId hoặc userId không thuộc lớp nào của mình', async () => {
         repo.tutorTeachesStudent.mockResolvedValue(false);
 
         await expect(
@@ -91,7 +91,7 @@ describe('NotificationService', () => {
         expect(repo.createMany).not.toHaveBeenCalled();
       });
 
-      it('refuses a notification with no target at all', async () => {
+      it('từ chối thông báo không có đối tượng nhận', async () => {
         await expect(service.createNotificationService(tutorDto(), 'TUTOR')).rejects.toMatchObject({
           status: 403,
         });
@@ -99,11 +99,11 @@ describe('NotificationService', () => {
       });
     });
 
-    describe('STUDENT -> tutor rules', () => {
+    describe('quy tắc STUDENT -> gia sư', () => {
       const studentDto = (overrides: Record<string, unknown> = {}) =>
         dto({ type: 'TUTOR', userId: OTHER, ...overrides });
 
-      it('creates one TUTOR notification for a tutor who teaches the student', async () => {
+      it('tạo một thông báo TUTOR cho gia sư đang dạy học sinh', async () => {
         repo.tutorTeachesStudent.mockResolvedValue(true);
         repo.createMany.mockResolvedValue([{ id: 'ns' }]);
 
@@ -120,7 +120,7 @@ describe('NotificationService', () => {
         ['a studentId', { studentId: OTHER }],
         ['no userId', { userId: undefined }],
         ['a non-uuid userId', { userId: 'nope' }],
-      ])('refuses %s', async (_label, overrides) => {
+      ])('từ chối %s', async (_label, overrides) => {
         repo.tutorTeachesStudent.mockResolvedValue(true);
         await expect(
           service.createNotificationService(studentDto(overrides), 'STUDENT'),
@@ -128,7 +128,7 @@ describe('NotificationService', () => {
         expect(repo.createMany).not.toHaveBeenCalled();
       });
 
-      it('refuses a tutor who does not teach the student', async () => {
+      it('từ chối gia sư không dạy học sinh này', async () => {
         repo.tutorTeachesStudent.mockResolvedValue(false);
         await expect(
           service.createNotificationService(studentDto(), 'STUDENT'),
@@ -136,7 +136,7 @@ describe('NotificationService', () => {
         expect(repo.createMany).not.toHaveBeenCalled();
       });
 
-      it('does not widen other roles (PARENT still cannot create)', async () => {
+      it('không nới quyền cho vai trò khác (PARENT vẫn không được tạo)', async () => {
         await expect(
           service.createNotificationService(studentDto(), 'PARENT'),
         ).rejects.toMatchObject({ status: 403 });
@@ -144,7 +144,7 @@ describe('NotificationService', () => {
       });
     });
 
-    it('rejects a missing senderId with USER_ID_NOT_VALID and does not write', async () => {
+    it('từ chối khi thiếu senderId với USER_ID_NOT_VALID và không ghi dữ liệu', async () => {
       await expect(
         service.createNotificationService(dto({ senderId: undefined }), 'ADMIN'),
       ).rejects.toMatchObject({
@@ -153,7 +153,7 @@ describe('NotificationService', () => {
       expect(repo.create).not.toHaveBeenCalled();
     });
 
-    it('rejects a malformed senderId', async () => {
+    it('từ chối senderId sai định dạng', async () => {
       await expect(
         service.createNotificationService(dto({ senderId: 'not-a-uuid' }), 'ADMIN'),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -163,7 +163,7 @@ describe('NotificationService', () => {
     it.each([
       ['classId', ERROR_MESSAGES.CLASS_ID_NOT_VALID],
       ['studentId', ERROR_MESSAGES.STUDENT_ID_NOT_VALID],
-    ])('rejects a malformed %s with its specific error code', async (field, code) => {
+    ])('từ chối %s sai định dạng với đúng mã lỗi tương ứng', async (field, code) => {
       await expect(
         service.createNotificationService(dto({ [field]: '123' }), 'ADMIN'),
       ).rejects.toMatchObject({
@@ -172,7 +172,7 @@ describe('NotificationService', () => {
       expect(repo.create).not.toHaveBeenCalled();
     });
 
-    it('allows optional FK ids to be absent', async () => {
+    it('cho phép bỏ trống các id khoá ngoại tuỳ chọn', async () => {
       repo.create.mockResolvedValue({ id: 'n2' });
 
       await expect(
@@ -183,9 +183,9 @@ describe('NotificationService', () => {
     });
   });
 
-  describe('actor scoping', () => {
+  describe('giới hạn theo người thực hiện', () => {
     const student = { userId: ID, role: 'STUDENT' };
-    it('markAsRead/delete/findById always scope to the caller, ADMIN included', async () => {
+    it('markAsRead/delete/findById luôn giới hạn theo người gọi, kể cả ADMIN', async () => {
       repo.findById.mockResolvedValue({ id: ID });
       repo.markAsRead.mockResolvedValue({ id: ID });
       repo.delete.mockResolvedValue(true);
@@ -203,22 +203,22 @@ describe('NotificationService', () => {
       expect(repo.delete).toHaveBeenLastCalledWith(ID, ADMIN.userId);
     });
 
-    it('undefined role is not creatable (403)', async () => {
+    it('role undefined không được tạo (403)', async () => {
       await expect(service.createNotificationService(dto(), undefined)).rejects.toMatchObject({
         status: 403,
       });
     });
   });
 
-  describe('createInternal (fire-and-forget path)', () => {
-    it('writes through the repository', async () => {
+  describe('createInternal (luồng gọi rồi bỏ qua)', () => {
+    it('ghi qua repository', async () => {
       repo.create.mockResolvedValue({});
 
       await expect(service.createInternal(dto())).resolves.toBeUndefined();
       expect(repo.create).toHaveBeenCalledTimes(1);
     });
 
-    it('swallows repository failures and logs a warning instead of throwing', async () => {
+    it('nuốt lỗi repository và ghi cảnh báo thay vì ném lỗi', async () => {
       repo.create.mockRejectedValue(new Error('db down'));
 
       await expect(service.createInternal(dto())).resolves.toBeUndefined();
@@ -226,8 +226,8 @@ describe('NotificationService', () => {
     });
   });
 
-  describe('reads and updates', () => {
-    it('findAll forwards the owner and query to the repository unchanged', async () => {
+  describe('đọc và cập nhật', () => {
+    it('findAll chuyển nguyên chủ sở hữu và truy vấn cho repository', async () => {
       const query = { page: 2, limit: 5, search: 'x', isRead: false };
       repo.findAll.mockResolvedValue({ data: [], pagination: {} });
 
@@ -236,7 +236,7 @@ describe('NotificationService', () => {
       expect(repo.findAll).toHaveBeenCalledWith(ID, query);
     });
 
-    it('findById returns the row when it exists', async () => {
+    it('findById trả về dòng khi tồn tại', async () => {
       repo.findById.mockResolvedValue({ id: ID });
 
       await expect(service.findById(ID, ADMIN)).resolves.toEqual({
@@ -245,13 +245,13 @@ describe('NotificationService', () => {
       });
     });
 
-    it('findById throws NotFound when the row is missing', async () => {
+    it('findById ném NotFound khi không có dòng', async () => {
       repo.findById.mockResolvedValue(null);
 
       await expect(service.findById(ID, ADMIN)).rejects.toThrow(NotFoundException);
     });
 
-    it('markAsRead returns the updated row', async () => {
+    it('markAsRead trả về dòng đã cập nhật', async () => {
       repo.markAsRead.mockResolvedValue({ id: ID, isRead: true });
 
       await expect(service.markAsRead(ID, ADMIN)).resolves.toEqual({
@@ -261,26 +261,26 @@ describe('NotificationService', () => {
       });
     });
 
-    it('markAsRead throws NotFound when no row matched', async () => {
+    it('markAsRead ném NotFound khi không khớp dòng nào', async () => {
       repo.markAsRead.mockResolvedValue(null);
 
       await expect(service.markAsRead(ID, ADMIN)).rejects.toThrow(NotFoundException);
     });
 
-    it('markAllAsRead is scoped to the user and returns the repository result', async () => {
+    it('markAllAsRead giới hạn theo người dùng và trả về kết quả của repository', async () => {
       repo.markAllAsRead.mockResolvedValue({ rowCount: 3 });
 
       await expect(service.markAllAsRead(ID)).resolves.toEqual({ rowCount: 3 });
       expect(repo.markAllAsRead).toHaveBeenCalledWith(ID);
     });
 
-    it('delete returns the id on success', async () => {
+    it('delete trả về id khi thành công', async () => {
       repo.delete.mockResolvedValue(true);
 
       await expect(service.delete(ID, ADMIN)).resolves.toEqual({ id: ID });
     });
 
-    it('delete throws NotFound when nothing was deleted', async () => {
+    it('delete ném NotFound khi không xoá được gì', async () => {
       repo.delete.mockResolvedValue(false);
 
       await expect(service.delete(ID, ADMIN)).rejects.toThrow(NotFoundException);
@@ -288,8 +288,8 @@ describe('NotificationService', () => {
   });
 });
 
-describe('NotificationService.createInternal failure modes', () => {
-  it('swallows a non-Error rejection and logs its string form', async () => {
+describe('Các kiểu lỗi của NotificationService.createInternal', () => {
+  it('nuốt rejection không phải Error và ghi log dạng chuỗi', async () => {
     const repo = { create: jest.fn().mockRejectedValue('plain failure') };
     const service = new NotificationService(repo as unknown as NotificationRepository);
     const warn = jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
@@ -298,7 +298,7 @@ describe('NotificationService.createInternal failure modes', () => {
     expect(warn).toHaveBeenCalledWith('Failed to create notification: plain failure');
   });
 
-  it('does not reject when the repository throws synchronously', async () => {
+  it('không reject khi repository ném lỗi đồng bộ', async () => {
     const repo = {
       create: jest.fn(() => {
         throw new Error('sync boom');

@@ -29,12 +29,12 @@ describe('EmailService', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('throws at construction when SMTP_HOST or MAIL_FROM is missing', () => {
+  it('ném lỗi khi khởi tạo nếu thiếu SMTP_HOST hoặc MAIL_FROM', () => {
     expect(() => new EmailService(makeConfig({ MAIL_FROM: 'a@b.c' }))).toThrow('SMTP_HOST');
     expect(() => new EmailService(makeConfig({ SMTP_HOST: 'smtp.test' }))).toThrow('MAIL_FROM');
   });
 
-  it('refuses to construct in production with a localhost/unset link base (report F-28)', () => {
+  it('từ chối khởi tạo ở production khi URL gốc là localhost hoặc chưa đặt (báo cáo F-28)', () => {
     const previous = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     try {
@@ -56,7 +56,7 @@ describe('EmailService', () => {
     }
   });
 
-  it('sends the reset code as one-time digit boxes in html and as plain text', async () => {
+  it('gửi mã đặt lại dạng từng ô chữ số trong html và dạng văn bản thuần', async () => {
     sendMock.mockResolvedValue({ messageId: 'msg_1' });
     const service = new EmailService(makeConfig(baseConfig));
 
@@ -85,7 +85,7 @@ describe('EmailService', () => {
     expect(payload.text).not.toContain('reset-password?token=');
   });
 
-  it('escapes HTML special characters in the display name but not in the plain-text body', async () => {
+  it('escape ký tự HTML đặc biệt trong tên hiển thị nhưng giữ nguyên ở bản văn bản thuần', async () => {
     sendMock.mockResolvedValue({ messageId: 'm' });
     const service = new EmailService(makeConfig(baseConfig));
     const name = `<script>"x"&'y'</script>`;
@@ -99,7 +99,7 @@ describe('EmailService', () => {
     expect(text).toContain(name);
   });
 
-  it('rethrows and logs when the transport rejects', async () => {
+  it('ghi log và ném lại lỗi khi transport từ chối', async () => {
     sendMock.mockRejectedValue(new Error('domain not verified'));
     const service = new EmailService(makeConfig(baseConfig));
 
@@ -109,7 +109,7 @@ describe('EmailService', () => {
     expect(Logger.prototype.error).toHaveBeenCalled();
   });
 
-  it('propagates transport exceptions from nodemailer', async () => {
+  it('truyền tiếp ngoại lệ transport từ nodemailer', async () => {
     sendMock.mockRejectedValue(new Error('ECONNRESET'));
     const service = new EmailService(
       makeConfig({ ...baseConfig, TEST_EMAIL_RECIPIENT: 'qa@x.dev' }),
@@ -119,12 +119,12 @@ describe('EmailService', () => {
   });
 });
 
-describe('EmailService SMTP transport config', () => {
+describe('Cấu hình transport SMTP của EmailService', () => {
   const nodemailer = jest.requireMock('nodemailer') as { createTransport: jest.Mock };
 
   beforeEach(() => nodemailer.createTransport.mockClear());
 
-  it('creates the transport from SMTP_* env with port 587; STARTTLS is required by default', () => {
+  it('tạo transport từ biến SMTP_* với cổng 587; mặc định bắt buộc STARTTLS', () => {
     new EmailService(makeConfig({ ...baseConfig, SMTP_HOST: 'smtp.x.dev' }));
     expect(nodemailer.createTransport).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -138,7 +138,7 @@ describe('EmailService SMTP transport config', () => {
     );
   });
 
-  it('SMTP_REQUIRE_TLS=false lets a local relay without STARTTLS be used', () => {
+  it('SMTP_REQUIRE_TLS=false cho phép dùng relay nội bộ không có STARTTLS', () => {
     const prev = process.env.SMTP_REQUIRE_TLS;
     process.env.SMTP_REQUIRE_TLS = 'false';
     try {
@@ -152,7 +152,7 @@ describe('EmailService SMTP transport config', () => {
     );
   });
 
-  it('uses implicit TLS on port 465 and passes auth when user/pass are set', () => {
+  it('dùng TLS ngầm ở cổng 465 và gửi auth khi có user/pass', () => {
     new EmailService(
       makeConfig({
         ...baseConfig,
@@ -167,13 +167,13 @@ describe('EmailService SMTP transport config', () => {
     );
   });
 
-  it('throws when SMTP_USER is set without SMTP_PASS (or vice versa)', () => {
+  it('ném lỗi khi có SMTP_USER mà thiếu SMTP_PASS (hoặc ngược lại)', () => {
     expect(
       () => new EmailService(makeConfig({ ...baseConfig, SMTP_HOST: 'h', SMTP_USER: 'u' })),
     ).toThrow('SMTP_USER and SMTP_PASS');
   });
 
-  it('throws on a non-numeric SMTP_PORT', () => {
+  it('ném lỗi khi SMTP_PORT không phải số', () => {
     expect(
       () => new EmailService(makeConfig({ ...baseConfig, SMTP_HOST: 'h', SMTP_PORT: 'abc' })),
     ).toThrow('SMTP_PORT');

@@ -14,13 +14,13 @@ describe('EmailController / EmailRpcController', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('is ADMIN only: not @Public and guarded by AdminRoleGuard', () => {
+  it('chỉ dành cho ADMIN: không @Public và được AdminRoleGuard bảo vệ', () => {
     const reflector = new Reflector();
     expect(reflector.get<boolean>(IS_PUBLIC_KEY, EmailController)).toBeUndefined();
     expect(Reflect.getMetadata(GUARDS_METADATA, EmailController)).toContain(AdminRoleGuard);
   });
 
-  it('HTTP GET /emails delegates to testSendEmailService and returns its result', async () => {
+  it('HTTP GET /emails gọi testSendEmailService và trả về kết quả', async () => {
     emailService.testSendEmailService.mockResolvedValue({ id: 'm1' });
     const controller = new EmailController(emailService as unknown as EmailService);
 
@@ -28,21 +28,21 @@ describe('EmailController / EmailRpcController', () => {
     expect(emailService.testSendEmailService).toHaveBeenCalledTimes(1);
   });
 
-  it('HTTP GET /emails surfaces provider failures instead of swallowing them', async () => {
+  it('HTTP GET /emails để lộ lỗi của nhà cung cấp thay vì nuốt lỗi', async () => {
     emailService.testSendEmailService.mockRejectedValue(new Error('boom'));
     const controller = new EmailController(emailService as unknown as EmailService);
 
     await expect(controller.testSendEmailController()).rejects.toThrow('boom');
   });
 
-  it('RPC email.test forwards to testSendEmail with no payload', async () => {
+  it('RPC email.test chuyển tiếp tới testSendEmail không kèm payload', async () => {
     emailService.testSendEmailService.mockResolvedValue({ id: 'm2' });
     const rpc = new EmailRpcController(emailService as unknown as EmailService);
 
     await expect(rpc.testSendEmail()).resolves.toEqual({ id: 'm2' });
   });
 
-  it('RPC email.sendPasswordResetOtp forwards the validated payload', async () => {
+  it('RPC email.sendPasswordResetOtp chuyển tiếp payload đã kiểm tra', async () => {
     const payload = { to: 'a@b.c', otp: '482931', displayName: 'A' };
     emailService.sendPasswordResetOtpMail.mockResolvedValue({ id: 'm3' });
     const rpc = new EmailRpcController(emailService as unknown as EmailService);

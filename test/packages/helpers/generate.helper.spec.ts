@@ -5,7 +5,7 @@ describe('checkUuidValid', () => {
     '123e4567-e89b-42d3-a456-426614174000', // v4
     '123e4567-e89b-12d3-8456-426614174000', // v1
     '123E4567-E89B-42D3-A456-426614174000', // upper case
-  ])('accepts %s', (uuid) => {
+  ])('chấp nhận %s', (uuid) => {
     expect(checkUuidValid({ data: uuid })).toBe(true);
   });
 
@@ -16,7 +16,7 @@ describe('checkUuidValid', () => {
     '123e4567-e89b-02d3-a456-426614174000', // version 0
     '123e4567-e89b-42d3-c456-426614174000', // invalid variant
     '00000000-0000-0000-0000-000000000000', // nil uuid
-  ])('rejects %j', (value) => {
+  ])('từ chối %j', (value) => {
     expect(checkUuidValid({ data: value })).toBe(false);
   });
 });

@@ -21,8 +21,8 @@ const rpcPayload = (exception: unknown): Promise<Record<string, unknown>> =>
     );
   });
 
-describe('HttpExceptionFilter — no response body', () => {
-  it('uses the exception message when getResponse() returns null', () => {
+describe('HttpExceptionFilter — không có body phản hồi', () => {
+  it('dùng thông điệp của exception khi getResponse() trả null', () => {
     const exception = {
       getStatus: () => 500,
       getResponse: () => null,
@@ -35,25 +35,25 @@ describe('HttpExceptionFilter — no response body', () => {
   });
 });
 
-describe('RpcExceptionFilter — response shapes', () => {
-  it('uses a string response body as the message and leaves errors undefined', async () => {
+describe('RpcExceptionFilter — các dạng phản hồi', () => {
+  it('dùng body dạng chuỗi làm thông điệp và để errors là undefined', async () => {
     const payload = await rpcPayload(new HttpException('plain text', HttpStatus.BAD_REQUEST));
     expect(payload).toMatchObject({ statusCode: 400, message: 'plain text', errors: undefined });
   });
 
-  it('keeps the serviceName of a relayed downstream error', async () => {
+  it('giữ serviceName của lỗi được chuyển tiếp từ dịch vụ phía sau', async () => {
     const payload = await rpcPayload(
       new BadRequestException({ message: 'bad', serviceName: 'user' }),
     );
     expect(payload).toMatchObject({ serviceName: 'user' });
   });
 
-  it('tags its own service name when the error carries none', async () => {
+  it('gắn tên dịch vụ của mình khi lỗi không kèm tên nào', async () => {
     const payload = await rpcPayload(new BadRequestException('bad'));
     expect(payload).toMatchObject({ serviceName: 'third-service' });
   });
 
-  it('hides the Error message behind a generic one for a non-HTTP error', async () => {
+  it('che thông điệp Error bằng câu chung chung với lỗi không phải HTTP', async () => {
     const payload = await rpcPayload(new Error('oops'));
     expect(payload).toMatchObject({
       statusCode: 500,
@@ -62,28 +62,28 @@ describe('RpcExceptionFilter — response shapes', () => {
     });
   });
 
-  it('answers 500 with a generic message for a thrown non-Error value', async () => {
+  it('trả 500 kèm thông điệp chung khi giá trị ném ra không phải Error', async () => {
     const payload = await rpcPayload('weird');
     expect(payload).toMatchObject({ statusCode: 500, message: 'Internal server error' });
   });
 });
 
-describe('HttpExceptionFilter — fallback chains', () => {
-  it('answers 500 when the exception has no getStatus method', () => {
+describe('HttpExceptionFilter — chuỗi giá trị dự phòng', () => {
+  it('trả 500 khi exception không có phương thức getStatus', () => {
     const exception = { getResponse: () => 'x', message: 'x' };
     const { host, response } = makeHost();
     new HttpExceptionFilter().catch(exception as unknown as HttpException, host);
     expect(response.status).toHaveBeenCalledWith(500);
   });
 
-  it('uses the generic message when a null body also has an empty exception message', () => {
+  it('dùng thông điệp chung khi body null và thông điệp exception cũng rỗng', () => {
     const exception = { getStatus: () => 500, getResponse: () => null, message: '', stack: 's' };
     const { host, response } = makeHost();
     new HttpExceptionFilter().catch(exception as unknown as HttpException, host);
     expect(response.json.mock.calls[0][0].message).toBe('Internal server error');
   });
 
-  it('uses the generic message when an object body and the exception both lack a message', () => {
+  it('dùng thông điệp chung khi cả body object lẫn exception đều thiếu message', () => {
     const exception = { getStatus: () => 400, getResponse: () => ({ code: 'X' }), message: '' };
     const { host, response } = makeHost();
     new HttpExceptionFilter().catch(exception as unknown as HttpException, host);
@@ -91,8 +91,8 @@ describe('HttpExceptionFilter — fallback chains', () => {
   });
 });
 
-describe('RpcExceptionFilter — message fallback', () => {
-  it('uses the exception message when an object body carries no message', async () => {
+describe('RpcExceptionFilter — thông điệp dự phòng', () => {
+  it('dùng thông điệp của exception khi body object không có message', async () => {
     const exception = new HttpException({ code: 'X' }, HttpStatus.BAD_REQUEST);
     const payload = await rpcPayload(exception);
     expect(payload).toMatchObject({ message: exception.message });

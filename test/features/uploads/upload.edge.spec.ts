@@ -20,19 +20,19 @@ const pngBuffer = () =>
     .png()
     .toBuffer();
 
-describe('UploadService — key and mimetype edge cases', () => {
+describe('UploadService — trường hợp biên của khoá và mimetype', () => {
   const send = jest.fn().mockResolvedValue({});
   const service = new UploadService({ send } as never, config);
 
   beforeEach(() => send.mockClear());
 
-  it('rejects a file without an extension (not whitelisted) with 400', async () => {
+  it('từ chối tệp không có phần mở rộng (ngoài whitelist) với 400', async () => {
     await expect(service.upload(file('README', 'application/octet-stream'))).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
 
-  it('keeps the original extension for non-images', async () => {
+  it('giữ nguyên phần mở rộng gốc với tệp không phải ảnh', async () => {
     const res = await service.upload(
       file('notes.final.pdf', 'application/pdf', Buffer.from('%PDF-1.4')),
       'docs',
@@ -41,7 +41,7 @@ describe('UploadService — key and mimetype edge cases', () => {
     expect(res.url).toBe(`https://cdn.test/${res.key}`);
   });
 
-  it('re-encodes images to JPEG and reports image/jpeg', async () => {
+  it('mã hoá lại ảnh sang JPEG và báo image/jpeg', async () => {
     const res = await service.upload(file('photo.png', 'image/png', await pngBuffer()));
     expect(res.key.endsWith('.jpg')).toBe(true);
     expect(res.mimetype).toBe('image/jpeg');
@@ -52,25 +52,25 @@ describe('UploadService — key and mimetype edge cases', () => {
 
   // BUG (expected to fail): the extension is taken verbatim from originalname, so a name
   // containing "/" puts extra path segments into the object key.
-  it.failing('does not let the original filename inject "/" into the object key', async () => {
+  it.failing('không cho tên tệp gốc chèn "/" vào khoá đối tượng', async () => {
     const res = await service.upload(file('evil.j/pg', 'application/octet-stream'));
     expect(res.key.split('/')).toHaveLength(2);
   });
 });
 
-describe('UploadController — access control metadata', () => {
+describe('UploadController — metadata kiểm soát truy cập', () => {
   const isPublic = (handler: object) => Reflect.getMetadata(IS_PUBLIC_KEY, handler) === true;
 
-  it('POST /upload requires authentication', () => {
+  it('POST /upload yêu cầu xác thực', () => {
     expect(isPublic(UploadController.prototype.upload)).toBe(false);
     expect(isPublic(UploadController.prototype.uploadMultiple)).toBe(false);
   });
 
-  it('DELETE /upload/:key requires authentication', () => {
+  it('DELETE /upload/:key yêu cầu xác thực', () => {
     expect(isPublic(UploadController.prototype.delete)).toBe(false);
   });
 
-  it('GET /upload/download requires authentication', () => {
+  it('GET /upload/download yêu cầu xác thực', () => {
     expect(isPublic(UploadController.prototype.download)).toBe(false);
   });
 });

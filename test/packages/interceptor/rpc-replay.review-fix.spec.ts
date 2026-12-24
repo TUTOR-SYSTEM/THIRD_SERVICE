@@ -36,25 +36,25 @@ function memoryClaim(): RpcReplayClaim & { keys: Map<string, number> } {
 
 const handler = () => ({ handle: () => of('handled') });
 
-describe('redis-keys policy: counters written by user need a signature', () => {
+describe('chính sách redis-keys: bộ đếm do user ghi cần chữ ký', () => {
   it.each([
     'reset-password-email-attempts:abc',
     'reset-password-email-window:abc',
     'verify-email-resend-rate:abc',
     'rpc-actor-replay:abc',
     'rpc-replay:sig:abc',
-  ])('%s cannot be deleted, set or counted unsigned', (key) => {
+  ])('%s không thể bị xoá, ghi hay đếm khi chưa ký', (key) => {
     expect(requiresRpcSignature('redis.del', { keys: [key] })).toBe(true);
     expect(requiresRpcSignature('redis.set', { key, value: '0', ttlSeconds: 60 })).toBe(true);
     expect(requiresRpcSignature('redis.incr', { key, windowSeconds: 60 })).toBe(true);
   });
 });
 
-describe('RpcSignatureInterceptor replay guard', () => {
+describe('Chống phát lại của RpcSignatureInterceptor', () => {
   const message = () =>
     signRpcMessage({ keys: ['login-fail:abc'] }, 'redis.del', SECRET) as Record<string, unknown>;
 
-  it('honours a signed message once and refuses the same signature again (403)', async () => {
+  it('chỉ chấp nhận thông điệp đã ký một lần, từ chối (403) khi gặp lại chữ ký', async () => {
     const claim = memoryClaim();
     const interceptor = new RpcSignatureInterceptor([SECRET], claim);
     const signed = message();
@@ -72,7 +72,7 @@ describe('RpcSignatureInterceptor replay guard', () => {
     expect(ttl).toBe(RPC_REPLAY_TTL_SECONDS);
   });
 
-  it('does not touch the replay store for messages that need no signature', async () => {
+  it('không đụng kho chống phát lại với thông điệp không cần chữ ký', async () => {
     const claim = memoryClaim();
     const interceptor = new RpcSignatureInterceptor([SECRET], claim);
     await expect(
@@ -81,7 +81,7 @@ describe('RpcSignatureInterceptor replay guard', () => {
     expect(claim.keys.size).toBe(0);
   });
 
-  it('fails closed when the replay store is unavailable', async () => {
+  it('từ chối (fail closed) khi kho chống phát lại không sẵn sàng', async () => {
     const interceptor = new RpcSignatureInterceptor([SECRET], () =>
       Promise.reject(new Error('ECONNREFUSED')),
     );
@@ -90,7 +90,7 @@ describe('RpcSignatureInterceptor replay guard', () => {
     ).rejects.toThrow('ECONNREFUSED');
   });
 
-  it('checks the signature before claiming, so a forged message burns no marker', async () => {
+  it('kiểm tra chữ ký trước khi đánh dấu, để thông điệp giả không tiêu tốn marker', async () => {
     const claim = memoryClaim();
     const interceptor = new RpcSignatureInterceptor([SECRET], claim);
     const forged = { ...message(), rpcSig: 'f'.repeat(64) };
@@ -101,8 +101,8 @@ describe('RpcSignatureInterceptor replay guard', () => {
   });
 });
 
-describe('RpcIdentityInterceptor replay guard', () => {
-  it('honours a sealed message once and refuses the same seal again (403)', async () => {
+describe('Chống phát lại của RpcIdentityInterceptor', () => {
+  it('chỉ chấp nhận thông điệp niêm phong một lần, từ chối (403) khi gặp lại', async () => {
     const claim = memoryClaim();
     const interceptor = new RpcIdentityInterceptor([SECRET], claim);
     const sealed = sealRpcIdentity(
@@ -120,7 +120,7 @@ describe('RpcIdentityInterceptor replay guard', () => {
     expect([...claim.keys.keys()]).toEqual([rpcReplayKey('id', sealed.identityBind as string)]);
   });
 
-  it('still passes messages without identity straight through', async () => {
+  it('vẫn cho thông điệp không có danh tính đi thẳng qua', async () => {
     const claim = memoryClaim();
     const interceptor = new RpcIdentityInterceptor([SECRET], claim);
     await expect(
