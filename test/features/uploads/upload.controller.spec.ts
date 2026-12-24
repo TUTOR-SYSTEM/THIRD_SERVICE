@@ -51,7 +51,7 @@ describe('UploadController (HTTP)', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('requires a JWT on every upload route (none is @Public; the gateway reaches us over RMQ)', () => {
+  it('mọi route upload đều cần JWT (không route nào @Public; gateway gọi qua RMQ)', () => {
     const reflector = new Reflector();
     for (const handler of [
       UploadController.prototype.upload,
@@ -63,7 +63,7 @@ describe('UploadController (HTTP)', () => {
     }
   });
 
-  it('upload delegates the multer file to the service with the uploader as owner', async () => {
+  it('upload chuyển tệp multer cho service kèm người tải lên làm chủ sở hữu', async () => {
     const file = {
       originalname: 'a.png',
       mimetype: 'image/png',
@@ -78,7 +78,7 @@ describe('UploadController (HTTP)', () => {
     expect(service.upload).toHaveBeenCalledWith(file, 'uploads', 'tutor-1');
   });
 
-  it('stores a STUDENT upload under submissions/, like the RPC path', async () => {
+  it('lưu tệp của STUDENT vào submissions/, giống luồng RPC', async () => {
     const file = { originalname: 'b.pdf', buffer: Buffer.from('x') } as never;
     service.upload.mockResolvedValue({ key: 'k' });
     service.uploadMultiple.mockResolvedValue([{ key: 'k' }]);
@@ -89,12 +89,12 @@ describe('UploadController (HTTP)', () => {
     expect(service.uploadMultiple).toHaveBeenCalledWith([file], 'submissions', 'stu-1');
   });
 
-  it('upload refuses a PARENT before any bytes are stored', async () => {
+  it('upload từ chối PARENT trước khi lưu bất kỳ byte nào', async () => {
     await expect(controller.upload(PARENT, {} as never)).rejects.toBeInstanceOf(ForbiddenException);
     expect(service.upload).not.toHaveBeenCalled();
   });
 
-  it('uploadMultiple delegates the file list and charges the quota per file', async () => {
+  it('uploadMultiple chuyển danh sách tệp và tính hạn mức theo từng tệp', async () => {
     service.uploadMultiple.mockResolvedValue([{ key: 'a' }]);
 
     await expect(
@@ -108,14 +108,14 @@ describe('UploadController (HTTP)', () => {
     );
   });
 
-  it('download rejects a missing key with 400 before touching R2', async () => {
+  it('download từ chối khi thiếu khoá với 400 trước khi chạm R2', async () => {
     await expect(controller.download(TUTOR, '', fakeRes() as never)).rejects.toThrow(
       BadRequestException,
     );
     expect(service.download).not.toHaveBeenCalled();
   });
 
-  it('download checks ownership first and then streams the object with the expected headers', async () => {
+  it('download kiểm tra quyền sở hữu trước rồi stream đối tượng với đúng header', async () => {
     const stream = Readable.from([Buffer.from('imgdata9')]);
     service.download.mockResolvedValue({ stream, contentType: 'image/jpeg', contentLength: 9 });
     const res = realRes();
@@ -135,7 +135,7 @@ describe('UploadController (HTTP)', () => {
     });
   });
 
-  it('download does not open the object when the caller is not the owner', async () => {
+  it('download không mở đối tượng khi người gọi không phải chủ sở hữu', async () => {
     service.assertDownloadable.mockRejectedValueOnce(new ForbiddenException('PERMISSION_DENIED'));
 
     await expect(
@@ -144,7 +144,7 @@ describe('UploadController (HTTP)', () => {
     expect(service.download).not.toHaveBeenCalled();
   });
 
-  it('download sanitises the filename used in Content-Disposition', async () => {
+  it('download làm sạch tên tệp dùng trong Content-Disposition', async () => {
     service.download.mockResolvedValue({ stream: Readable.from([]), contentType: 'text/plain' });
     const res = fakeRes();
 
@@ -153,7 +153,7 @@ describe('UploadController (HTTP)', () => {
     expect(res.headers['Content-Disposition']).toBe('attachment; filename="we_ird__name.txt"');
   });
 
-  it('download omits Content-Length when R2 does not report it', async () => {
+  it('download bỏ Content-Length khi R2 không trả về', async () => {
     const stream = Readable.from([Buffer.from('x')]);
     service.download.mockResolvedValue({ stream, contentType: 'application/pdf' });
     const res = realRes();
@@ -164,7 +164,7 @@ describe('UploadController (HTTP)', () => {
     expect(res.headers).not.toHaveProperty('Content-Length');
   });
 
-  it.each(['NoSuchKey', 'NotFound'])('maps R2 %s to a 404 NotFoundException', async (name) => {
+  it.each(['NoSuchKey', 'NotFound'])('đổi lỗi R2 %s thành NotFoundException 404', async (name) => {
     service.download.mockRejectedValue(Object.assign(new Error('x'), { name }));
 
     await expect(
@@ -172,7 +172,7 @@ describe('UploadController (HTTP)', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
-  it('re-throws unexpected download errors unchanged', async () => {
+  it('ném lại nguyên vẹn lỗi tải xuống không lường trước', async () => {
     service.download.mockRejectedValue(new Error('network down'));
 
     await expect(controller.download(TUTOR, 'uploads/k', fakeRes() as never)).rejects.toThrow(
@@ -180,7 +180,7 @@ describe('UploadController (HTTP)', () => {
     );
   });
 
-  it('delete passes the path key and the caller identity to the ownership-checked service call', async () => {
+  it('delete chuyển khoá và danh tính người gọi cho service có kiểm tra quyền sở hữu', async () => {
     service.deleteOwned.mockClear();
 
     await controller.delete({ id: 'user-1', role: 'TUTOR' } as never, 'uploads%2Fx.jpg');

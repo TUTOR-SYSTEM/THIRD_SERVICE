@@ -13,7 +13,7 @@ describe('RedisRpcController', () => {
     ['redis.set', 'set'],
     ['redis.del', 'del'],
     ['redis.ttl', 'ttl'],
-  ])('binds %s to the %s handler', (pattern, method) => {
+  ])('gắn %s vào handler %s', (pattern, method) => {
     expect(
       Reflect.getMetadata(
         PATTERN_METADATA,
@@ -22,21 +22,21 @@ describe('RedisRpcController', () => {
     ).toEqual([pattern]);
   });
 
-  it('get returns the value from RedisService', async () => {
+  it('get trả về giá trị từ RedisService', async () => {
     redis.get.mockResolvedValue('v');
 
     await expect(controller.get({ key: 'k' })).resolves.toBe('v');
     expect(redis.get).toHaveBeenCalledWith('k');
   });
 
-  it('ttl returns the remaining seconds from RedisService', async () => {
+  it('ttl trả về số giây còn lại từ RedisService', async () => {
     redis.ttl.mockResolvedValue(42);
 
     await expect(controller.ttl({ key: 'k' })).resolves.toBe(42);
     expect(redis.ttl).toHaveBeenCalledWith('k');
   });
 
-  it('set replies with a non-undefined ok marker so RmqProducer.send() does not see an empty reply', async () => {
+  it('set trả dấu ok khác undefined để RmqProducer.send() không nhận phản hồi rỗng', async () => {
     redis.set.mockResolvedValue(undefined);
 
     await expect(controller.set({ key: 'k', value: 'v', ttlSeconds: 60 })).resolves.toEqual({
@@ -45,7 +45,7 @@ describe('RedisRpcController', () => {
     expect(redis.set).toHaveBeenCalledWith('k', 'v', 60);
   });
 
-  it('set refuses any key without a ttl, so nothing written over RPC lives forever', async () => {
+  it('set từ chối mọi khoá không có ttl để dữ liệu ghi qua RPC không sống vĩnh viễn', async () => {
     await expect(controller.set({ key: 'k', value: 'v' })).rejects.toThrow(
       'ttlSeconds is required for this key',
     );
@@ -57,7 +57,7 @@ describe('RedisRpcController', () => {
     'revoked-session:u1:s1',
     'revoked-refresh:u1:s1',
     'current-password-attempts:u1',
-  ])('set requires ttlSeconds for %s (report F-32)', async (key) => {
+  ])('set bắt buộc ttlSeconds cho %s (báo cáo F-32)', async (key) => {
     await expect(controller.set({ key, value: 'v' })).rejects.toThrow(
       'ttlSeconds is required for this key',
     );
@@ -66,7 +66,7 @@ describe('RedisRpcController', () => {
     });
   });
 
-  it('set propagates write failures instead of replying ok', async () => {
+  it('set truyền tiếp lỗi ghi thay vì trả ok', async () => {
     redis.set.mockRejectedValue(new Error('READONLY'));
 
     await expect(controller.set({ key: 'k', value: 'v', ttlSeconds: 60 })).rejects.toThrow(
@@ -74,7 +74,7 @@ describe('RedisRpcController', () => {
     );
   });
 
-  it('del spreads the key list into RedisService.del', async () => {
+  it('del trải danh sách khoá vào RedisService.del', async () => {
     redis.del.mockResolvedValue(2);
 
     await expect(controller.del({ keys: ['a', 'b'] })).resolves.toBe(2);

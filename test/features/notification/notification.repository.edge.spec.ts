@@ -11,8 +11,8 @@ const chain = (result: unknown) => {
   return c as Record<string, jest.Mock> & PromiseLike<unknown>;
 };
 
-describe('NotificationRepository.findAll — createdAt serialization', () => {
-  it('stringifies a createdAt that is not a Date', async () => {
+describe('NotificationRepository.findAll — chuyển createdAt thành chuỗi', () => {
+  it('đổi createdAt không phải Date thành chuỗi', async () => {
     const db = { select: jest.fn() };
     db.select
       .mockReturnValueOnce(chain([{ total: 1 }]))
@@ -25,8 +25,8 @@ describe('NotificationRepository.findAll — createdAt serialization', () => {
   });
 });
 
-describe('NotificationRepository.findAll — empty count', () => {
-  it('reports a total of 0 when the count query returns no row', async () => {
+describe('NotificationRepository.findAll — kết quả đếm rỗng', () => {
+  it('báo total = 0 khi truy vấn đếm không trả dòng nào', async () => {
     const db = { select: jest.fn() };
     db.select.mockReturnValueOnce(chain([])).mockReturnValueOnce(chain([]));
     const repo = new NotificationRepository(db as never);

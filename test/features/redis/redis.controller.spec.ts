@@ -19,31 +19,31 @@ describe('RedisController (HTTP)', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('is NOT marked @Public, so the global JwtAuthGuard protects it', () => {
+  it('KHÔNG gắn @Public nên được JwtAuthGuard toàn cục bảo vệ', () => {
     const isPublic = new Reflector().get<boolean>(IS_PUBLIC_KEY, RedisController.prototype.get);
     expect(isPublic).toBeUndefined();
   });
 
-  it('returns the stored value for an existing key', async () => {
+  it('trả về giá trị đã lưu của khoá đang tồn tại', async () => {
     redis.get.mockResolvedValue('value');
 
     await expect(controller.get('cache:1')).resolves.toBe('value');
     expect(redis.get).toHaveBeenCalledWith('cache:1');
   });
 
-  it('returns null (not an error) for a missing key', async () => {
+  it('trả null (không phải lỗi) khi khoá không tồn tại', async () => {
     redis.get.mockResolvedValue(null);
 
     await expect(controller.get('missing')).resolves.toBeNull();
   });
 
-  it('propagates Redis outages to the caller', async () => {
+  it('truyền tiếp sự cố Redis cho bên gọi', async () => {
     redis.get.mockRejectedValue(new Error('Connection is closed.'));
 
     await expect(controller.get('k')).rejects.toThrow('Connection is closed.');
   });
 
-  it('exists and ttl delegate to the service', async () => {
+  it('exists và ttl gọi sang service', async () => {
     redis.exists.mockResolvedValue(true);
     redis.ttl.mockResolvedValue(42);
 
@@ -51,7 +51,7 @@ describe('RedisController (HTTP)', () => {
     await expect(controller.ttl({ key: 'cache:1' })).resolves.toBe(42);
   });
 
-  it('set, incr and del act on ordinary keys and report the result', async () => {
+  it('set, incr và del thao tác trên khoá thường và báo kết quả', async () => {
     redis.set.mockResolvedValue(undefined);
     redis.incrWithWindow.mockResolvedValue(3);
     redis.del.mockResolvedValue(2);
@@ -66,7 +66,7 @@ describe('RedisController (HTTP)', () => {
     });
   });
 
-  it('getdel returns the value, or 404 when the key is gone', async () => {
+  it('getdel trả về giá trị, hoặc 404 khi khoá không còn', async () => {
     redis.getdel.mockResolvedValueOnce('v').mockResolvedValueOnce(null);
 
     await expect(controller.getdel({ key: 'cache:1' })).resolves.toBe('v');
@@ -83,7 +83,7 @@ describe('RedisController (HTTP)', () => {
       () => controller.delByPrefix({ prefix: 'session:3f2504e0-4f89-41d3-9a0c-0305e82c3301:' }),
     ],
     ['exists', () => controller.exists({ key: 'rpc-replay:sig:x' })],
-  ])('%s refuses sensitive key families with 403', async (_name, call) => {
+  ])('%s từ chối họ khoá nhạy cảm với 403', async (_name, call) => {
     await expect(call()).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

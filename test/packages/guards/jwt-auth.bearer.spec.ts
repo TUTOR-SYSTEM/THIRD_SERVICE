@@ -1,18 +1,18 @@
 import { bearerToken } from '@packages/guards/jwt-auth.guard';
 
-describe('bearerToken (report F-38)', () => {
+describe('bearerToken (báo cáo F-38)', () => {
   it.each(['Bearer abc', 'bearer abc', 'BEARER abc', 'BeArEr   abc'])(
-    'accepts the %s scheme case-insensitively',
+    'chấp nhận scheme %s không phân biệt hoa thường',
     (header) => {
       expect(bearerToken(header)).toBe('abc');
     },
   );
 
-  it('trims surrounding whitespace', () => {
+  it('cắt khoảng trắng hai đầu', () => {
     expect(bearerToken('  Bearer tok  ')).toBe('tok');
   });
 
-  it.each([undefined, '', 'Bearer', 'Bearer ', 'Basic abc', 'tok'])('rejects %p', (header) => {
+  it.each([undefined, '', 'Bearer', 'Bearer ', 'Basic abc', 'tok'])('từ chối %p', (header) => {
     expect(bearerToken(header as string | undefined)).toBeUndefined();
   });
 });

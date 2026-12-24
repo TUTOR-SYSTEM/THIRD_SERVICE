@@ -37,7 +37,7 @@ describe('UploadRpcController', () => {
     ['upload.uploadMultiple', 'uploadMultiple'],
     ['upload.download', 'download'],
     ['upload.delete', 'del'],
-  ])('binds %s to the %s handler', (pattern, method) => {
+  ])('gắn %s vào handler %s', (pattern, method) => {
     expect(
       Reflect.getMetadata(
         PATTERN_METADATA,
@@ -46,7 +46,7 @@ describe('UploadRpcController', () => {
     ).toEqual([pattern]);
   });
 
-  it('rebuilds a real Buffer from the JSON-serialized RMQ payload and records the uploader', async () => {
+  it('dựng lại Buffer thật từ payload RMQ đã tuần tự hoá JSON và ghi nhận người tải lên', async () => {
     service.upload.mockResolvedValue({ key: 'k', url: 'u', size: 3, mimetype: 'text/plain' });
 
     await controller.upload({ file: rpcFile('a.txt', [97, 98, 99]), ...TUTOR });
@@ -59,7 +59,7 @@ describe('UploadRpcController', () => {
     expect(owner).toBe('tutor-1');
   });
 
-  it('uploadMultiple converts every file, passes the owner and returns the results', async () => {
+  it('uploadMultiple chuyển đổi mọi tệp, truyền chủ sở hữu và trả kết quả', async () => {
     service.uploadMultiple.mockResolvedValue([{ key: 'a' }, { key: 'b' }]);
 
     const result = await controller.uploadMultiple({
@@ -73,7 +73,7 @@ describe('UploadRpcController', () => {
     expect(owner).toBe('tutor-1');
   });
 
-  it('uploadMultiple rejects more than MAX_UPLOAD_FILES (5) files', async () => {
+  it('uploadMultiple từ chối quá MAX_UPLOAD_FILES (5) tệp', async () => {
     const files = Array.from({ length: 6 }, (_, i) => rpcFile(`f${i}.txt`, [1]));
 
     await expect(controller.uploadMultiple({ files, ...TUTOR })).rejects.toBeInstanceOf(
@@ -85,21 +85,21 @@ describe('UploadRpcController', () => {
   it.each([
     ['PARENT', 'upload'],
     [undefined, 'upload'],
-  ])('upload refuses role %s (only ADMIN, TUTOR and STUDENT upload)', async (role) => {
+  ])('upload từ chối role %s (chỉ ADMIN, TUTOR và STUDENT được tải lên)', async (role) => {
     await expect(
       controller.upload({ file: rpcFile('a.txt', [1]), userId: 'u', role: role as string }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(service.upload).not.toHaveBeenCalled();
   });
 
-  it('refuses a call without a userId (fail closed)', async () => {
+  it('từ chối lời gọi không có userId (fail closed)', async () => {
     await expect(
       controller.upload({ file: rpcFile('a.txt', [1]), role: 'ADMIN' } as never),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(service.upload).not.toHaveBeenCalled();
   });
 
-  it('download delegates to presignDownload with the caller identity and replies the presigned payload', async () => {
+  it('download gọi presignDownload với danh tính người gọi và trả về dữ liệu đã ký', async () => {
     const presigned = {
       url: 'https://r2.example/signed',
       expiresIn: 300,
@@ -117,7 +117,7 @@ describe('UploadRpcController', () => {
     });
   });
 
-  it('download propagates the service refusal (not owner) without a reply body', async () => {
+  it('download truyền tiếp lời từ chối của service (không sở hữu), không trả body', async () => {
     service.presignDownload.mockRejectedValue(new ForbiddenException('PERMISSION_DENIED'));
 
     await expect(controller.download({ key: 'uploads/x.pdf', ...TUTOR })).rejects.toBeInstanceOf(
@@ -125,7 +125,7 @@ describe('UploadRpcController', () => {
     );
   });
 
-  it('delete forwards the key for an ADMIN and replies { ok, key } (never an empty reply)', async () => {
+  it('delete chuyển khoá cho ADMIN và trả { ok, key } (không bao giờ trả rỗng)', async () => {
     service.delete.mockResolvedValue(undefined);
 
     await expect(controller.del({ key: 'uploads/x.jpg', role: 'ADMIN' })).resolves.toEqual({
@@ -136,7 +136,7 @@ describe('UploadRpcController', () => {
     expect(service.delete).toHaveBeenCalledWith('uploads/x.jpg');
   });
 
-  it('delete rejects a non-ADMIN or missing role without touching R2 (TRD3-05)', async () => {
+  it('delete từ chối role không phải ADMIN hoặc bị thiếu mà không chạm R2 (TRD3-05)', async () => {
     await expect(controller.del({ key: 'uploads/x.jpg', role: 'STUDENT' })).rejects.toBeInstanceOf(
       ForbiddenException,
     );
@@ -146,21 +146,21 @@ describe('UploadRpcController', () => {
     expect(service.delete).not.toHaveBeenCalled();
   });
 
-  describe('file payload validation (Zod)', () => {
+  describe('kiểm tra payload tệp (Zod)', () => {
     it.each([
       ['a non-string mimetype', { ...rpcFile('a.txt', [1]), mimetype: 42 }],
       ['a missing file name', { ...rpcFile('a.txt', [1]), originalname: undefined }],
       ['a non-string file name', { ...rpcFile('a.txt', [1]), originalname: ['a'] }],
       ['no buffer at all', { ...rpcFile('a.txt', [1]), buffer: undefined }],
       ['bytes outside 0-255 in the legacy form', rpcFile('a.txt', [256])],
-    ])('replies 400 (not 500) for %s', async (_label, file) => {
+    ])('trả 400 (không phải 500) cho %s', async (_label, file) => {
       await expect(controller.upload({ file: file as never, ...TUTOR })).rejects.toBeInstanceOf(
         BadRequestException,
       );
       expect(service.upload).not.toHaveBeenCalled();
     });
 
-    it('refuses an oversized legacy byte array before decoding it', async () => {
+    it('từ chối mảng byte kiểu cũ quá lớn trước khi giải mã', async () => {
       const big = { ...rpcFile('a.txt', [1]), buffer: { type: 'Buffer', data: { length: 0 } } };
       big.buffer.data = new Array(10 * 1024 * 1024 + 1).fill(0) as never;
       await expect(controller.upload({ file: big as never, ...TUTOR })).rejects.toThrow(
@@ -168,7 +168,7 @@ describe('UploadRpcController', () => {
       );
     });
 
-    it('accepts a file whose mimetype is omitted', async () => {
+    it('chấp nhận tệp không khai báo mimetype', async () => {
       service.upload.mockResolvedValue({ key: 'k' });
       const { mimetype: _m, ...noMime } = rpcFile('a.txt', [97]);
       await controller.upload({ file: noMime as never, ...TUTOR });

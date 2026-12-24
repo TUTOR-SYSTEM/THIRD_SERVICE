@@ -1,6 +1,6 @@
 import { resolveDetailUrl, withDetailUrl } from 'src/features/notification/notification.detail-url';
 
-describe('notification detail URL', () => {
+describe('URL chi tiết thông báo', () => {
   const originalHosts = process.env.NOTIFICATION_REDIRECT_HOSTS;
 
   beforeEach(() => {
@@ -12,13 +12,13 @@ describe('notification detail URL', () => {
     else process.env.NOTIFICATION_REDIRECT_HOSTS = originalHosts;
   });
 
-  it('uses a safe internal redirectUrl when the sender set one', () => {
+  it('dùng redirectUrl nội bộ an toàn khi người gửi có đặt', () => {
     expect(resolveDetailUrl({ type: 'TUTOR', redirectUrl: '/exercises/123' })).toBe(
       '/exercises/123',
     );
   });
 
-  it('accepts an https URL only when its host is allow-listed', () => {
+  it('chỉ chấp nhận URL https khi host nằm trong allowlist', () => {
     expect(resolveDetailUrl({ type: 'TUTOR', redirectUrl: 'https://app.example.com/x' })).toBe(
       'https://app.example.com/x',
     );
@@ -27,17 +27,17 @@ describe('notification detail URL', () => {
     );
   });
 
-  it('falls back to the per-type page for unsafe or missing redirectUrl', () => {
+  it('dùng trang mặc định theo loại khi redirectUrl thiếu hoặc không an toàn', () => {
     expect(resolveDetailUrl({ type: 'TUITION', redirectUrl: '//evil.com' })).toBe('/fees');
     expect(resolveDetailUrl({ type: 'STUDENT', redirectUrl: null })).toBe('/grades');
     expect(resolveDetailUrl({ type: 'TUTOR', redirectUrl: '   ' })).toBe('/notifications');
   });
 
-  it('falls back to /notifications for an unknown type', () => {
+  it('dùng /notifications cho loại không xác định', () => {
     expect(resolveDetailUrl({ type: 'UNKNOWN' })).toBe('/notifications');
   });
 
-  it('adds detailUrl without changing the other fields', () => {
+  it('thêm detailUrl mà không đổi các trường khác', () => {
     const note = { id: 'n1', type: 'STUDENT', title: 'T', redirectUrl: null };
     expect(withDetailUrl(note)).toEqual({ ...note, detailUrl: '/grades' });
   });

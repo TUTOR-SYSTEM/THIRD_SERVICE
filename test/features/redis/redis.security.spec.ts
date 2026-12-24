@@ -23,32 +23,29 @@ const SENSITIVE_KEYS = [
   'mail-rate:otp:deadbeef',
 ];
 
-describe('F-01 RedisController HTTP hardening', () => {
+describe('F-01 gia cố HTTP của RedisController', () => {
   const redis = { get: jest.fn() };
   const controller = new RedisController(redis as unknown as RedisService);
   beforeEach(() => jest.clearAllMocks());
 
-  it('is ADMIN only: not @Public and guarded by AdminRoleGuard', () => {
+  it('chỉ dành cho ADMIN: không @Public và được AdminRoleGuard bảo vệ', () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, RedisController)).toBeUndefined();
     expect(Reflect.getMetadata(GUARDS_METADATA, RedisController)).toContain(AdminRoleGuard);
     expect(Reflect.getMetadata(ROLES_KEY, RedisController)).toBeUndefined();
   });
 
-  it.each(SENSITIVE_KEYS)(
-    'rejects sensitive key %s with 403 and never reads Redis',
-    async (key) => {
-      await expect((async () => controller.get(key))()).rejects.toBeInstanceOf(ForbiddenException);
-      expect(redis.get).not.toHaveBeenCalled();
-    },
-  );
+  it.each(SENSITIVE_KEYS)('từ chối khoá nhạy cảm %s với 403 và không đọc Redis', async (key) => {
+    await expect((async () => controller.get(key))()).rejects.toBeInstanceOf(ForbiddenException);
+    expect(redis.get).not.toHaveBeenCalled();
+  });
 
-  it('rejects sensitive prefix case-insensitively', async () => {
+  it('từ chối tiền tố nhạy cảm không phân biệt hoa thường', async () => {
     await expect((async () => controller.get('SESSION:u1'))()).rejects.toBeInstanceOf(
       ForbiddenException,
     );
   });
 
-  it('still serves a non-sensitive key', async () => {
+  it('vẫn phục vụ khoá không nhạy cảm', async () => {
     redis.get.mockResolvedValue('v');
     await expect(controller.get('cache:foo')).resolves.toBe('v');
   });
@@ -59,11 +56,11 @@ describe('redis.exists RPC', () => {
   const controller = new RedisRpcController(redis as unknown as RedisService);
   beforeEach(() => jest.clearAllMocks());
 
-  it('RedisService has an exists method', () => {
+  it('RedisService có phương thức exists', () => {
     expect(typeof (RedisService.prototype as any).exists).toBe('function');
   });
 
-  it('RedisService.exists returns boolean from client.exists', async () => {
+  it('RedisService.exists trả boolean từ client.exists', async () => {
     const svc = Object.create(RedisService.prototype) as any;
     svc.client = { exists: jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0) };
     await expect(svc.exists('k')).resolves.toBe(true);
@@ -71,7 +68,7 @@ describe('redis.exists RPC', () => {
     expect(svc.client.exists).toHaveBeenCalledWith('k');
   });
 
-  it('binds redis.exists to a handler returning a boolean and never the value', async () => {
+  it('gắn redis.exists vào handler trả boolean và không bao giờ trả giá trị', async () => {
     const handler = (RedisRpcController.prototype as any).exists;
     expect(handler).toBeDefined();
     expect(Reflect.getMetadata(PATTERN_METADATA, handler)).toEqual(['redis.exists']);
@@ -81,13 +78,13 @@ describe('redis.exists RPC', () => {
     expect(redis.get).not.toHaveBeenCalled();
   });
 
-  it('keeps redis.get RPC returning the value for internal callers (USER)', async () => {
+  it('giữ RPC redis.get trả giá trị cho bên gọi nội bộ (USER)', async () => {
     redis.get.mockResolvedValue('refresh-token');
     await expect(controller.get({ key: 'session:u1' })).resolves.toBe('refresh-token');
   });
 });
 
-describe('F-02/F-40 health.redis never leaks values', () => {
+describe('F-02/F-40 health.redis không bao giờ lộ giá trị', () => {
   function build(client: Record<string, jest.Mock>) {
     return new AppController({ getHello: jest.fn() } as any, { client } as unknown as RedisService);
   }
@@ -100,7 +97,7 @@ describe('F-02/F-40 health.redis never leaks values', () => {
     get: jest.fn().mockResolvedValue('SECRET-JWT'),
   });
 
-  it('does not call MGET/GET/SCAN even with fetchData:true and output has no values', async () => {
+  it('không gọi MGET/GET/SCAN kể cả khi fetchData:true và kết quả không chứa giá trị', async () => {
     const client = okClient();
     const res = await build(client).checkRedisHealth({ fetchData: true });
     expect(client.mget).not.toHaveBeenCalled();
@@ -110,7 +107,7 @@ describe('F-02/F-40 health.redis never leaks values', () => {
     expect(JSON.stringify(res)).not.toContain('session:u1');
   });
 
-  it('returns generic "Redis unavailable" and no internal error text on failure', async () => {
+  it('trả "Redis unavailable" chung chung và không kèm lỗi nội bộ khi thất bại', async () => {
     const client = okClient();
     client.ping.mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5:6379 password=hunter2'));
     const res = (await build(client).checkRedisHealth()) as { message: string };
