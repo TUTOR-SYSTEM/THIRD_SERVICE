@@ -13,6 +13,7 @@ import {
   REDIS_TTL_MAX_SECONDS,
   REDIS_WINDOW_MAX_SECONDS,
 } from '@packages/helpers/redis-keys.policy';
+import type { RpcClaimResult } from '@packages/helpers/rpc-replay.helper';
 
 /** Tùy chọn chung: lazyConnect + offline queue cho phép lệnh đầu chờ kết nối (tránh "Stream isn't writeable"). */
 const connectionOptions = {
@@ -61,6 +62,18 @@ if redis.call('TTL', KEYS[1]) < 0 then
   redis.call('EXPIRE', KEYS[1], ARGV[2])
 end
 return count
+`;
+
+const CLAIM_RPC_SCRIPT = `
+local value = redis.call('GET', KEYS[1])
+local attempts = 1
+if value then
+  if ARGV[1] ~= '1' or string.sub(value, 1, 2) ~= 'p:' then return 'used' end
+  attempts = tonumber(string.sub(value, 3)) + 1
+  if attempts > tonumber(ARGV[3]) then return 'exhausted' end
+end
+redis.call('SET', KEYS[1], 'p:' .. attempts, 'EX', ARGV[2])
+return 'run'
 `;
 
 @Injectable()
@@ -222,13 +235,30 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * SET key NX EX ttl: true when this call created the key, false when it already existed.
-   * Used by the RPC replay guard, so a signed message is honoured only once.
+   * Replay marker of the RPC guard (see rpc-replay.helper). The value is `p:<attempts>` while
+   * processing; anything else means the token is spent. Atomic, so two deliveries cannot both
+   * count as the first one.
    */
-  async claimOnce(key: string, ttlSeconds: number): Promise<boolean> {
-    const safeKey = this.requireKey(key);
-    const result = await this.client.set(safeKey, '1', 'EX', Math.ceil(ttlSeconds), 'NX');
-    return result === 'OK';
+  async claimRpcMessage(
+    key: string,
+    redelivered: boolean,
+    ttlSeconds: number,
+    maxAttempts: number,
+  ): Promise<RpcClaimResult> {
+    const result = await this.client.eval(
+      CLAIM_RPC_SCRIPT,
+      1,
+      this.requireKey(key),
+      redelivered ? '1' : '0',
+      String(Math.ceil(ttlSeconds)),
+      String(maxAttempts),
+    );
+    return result as RpcClaimResult;
+  }
+
+  /** Marks the message handled, so no later delivery runs it again. */
+  async completeRpcMessage(key: string, ttlSeconds: number): Promise<void> {
+    await this.client.set(this.requireKey(key), 'done', 'EX', Math.ceil(ttlSeconds));
   }
 
   /**

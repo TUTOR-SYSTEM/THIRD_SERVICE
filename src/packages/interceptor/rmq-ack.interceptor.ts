@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { RmqContext } from '@nestjs/microservices';
 import { Observable, catchError, tap, throwError } from 'rxjs';
+import { isSensitiveRedisKey, redisKeysOf } from '@packages/helpers/redis-keys.policy';
 
 interface AckableChannel {
   ack(message: Record<string, unknown>): void;
@@ -15,24 +16,15 @@ interface AckableChannel {
 }
 
 /**
- * Manual RabbitMQ acknowledgement for `third_queue`.
- *
- * `main.ts` consumes with `noAck: false`. Nest's RMQ server never acks a successful handler on its
- * own (it only nacks unhandled patterns), so this interceptor owns the ack:
- *
- * - handler completed (RPC reply emitted, or event handled) → `ack`, after the reply is published;
- * - handler rejected with an `HttpException` 4xx (validation, bad signature, rate limit, …) → `ack`:
- *   the message is permanently rejected and retrying it cannot succeed, so it must not pollute the
- *   DLQ with payloads that may hold OTPs or credentials (report F-24). The error still reaches the
- *   RPC caller and is logged (pattern + status only, never the payload);
- * - any other failure (5xx `HttpException`, raw SMTP/S3/DB error) → `nack(requeue=false)`: the
- *   broker dead-letters it to the DLQ (see rmq-dead-letter.helper.ts) where it expires after 1h
- *   and the queue is length-capped.
- *
- * Consequence: a process crash between delivery and ack redelivers the message (at-least-once), so
- * side-effecting handlers (email, upload) can run twice. Every ack/nack is attempted
- * exactly once; a failure to ack is logged, never thrown into the handler.
+ * Payloads carrying passwords, one-time codes, reset tokens or sessions: `email.*`, and `redis.set`
+ * on a sensitive key. They are never dead-lettered, so no copy stays on the broker (report S-03).
+ * A signed message cannot be replayed from the DLQ anyway.
  */
+function carriesSecret(pattern: string, data: unknown): boolean {
+  if (pattern.startsWith('email.')) return true;
+  return pattern === 'redis.set' && redisKeysOf(pattern, data).some(isSensitiveRedisKey);
+}
+
 @Injectable()
 export class RmqAckInterceptor implements NestInterceptor {
   private readonly logger = new Logger(RmqAckInterceptor.name);
@@ -58,6 +50,11 @@ export class RmqAckInterceptor implements NestInterceptor {
           this.safe(() => channel.ack(message), 'ack', pattern);
           this.logger.warn(
             `Dropped message for "${pattern}" (client error ${status}): ${(err as Error)?.name ?? 'Error'}`,
+          );
+        } else if (carriesSecret(String(pattern), context.switchToRpc().getData?.())) {
+          this.safe(() => channel.ack(message), 'ack', pattern);
+          this.logger.warn(
+            `Dropped failed message for "${pattern}" (not dead-lettered, carries secrets): ${(err as Error)?.name ?? 'Error'}`,
           );
         } else {
           this.safe(() => channel.nack(message, false, false), 'nack', pattern);

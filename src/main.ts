@@ -27,6 +27,11 @@ import {
   DLQ_MAX_LENGTH,
   DLQ_MESSAGE_TTL_MS,
 } from '@packages/helpers/rmq-dead-letter.helper';
+import {
+  RPC_MAX_ATTEMPTS,
+  RPC_REPLAY_TTL_SECONDS,
+  type RpcReplayGuard,
+} from '@packages/helpers/rpc-replay.helper';
 
 async function bootstrap() {
   // third-service verifies the user identity gateway/tutor seal on RPC: the secret is required.
@@ -110,14 +115,18 @@ async function bootstrap() {
   // Opens the correlationId/traceId/serviceName RequestContext for every @MessagePattern
   // handler — see [[rmq-rpc-plumbing]] memory.
   // Ack interceptor is outermost so it also sees failures raised by TraceContextInterceptor.
-  // Replay guard: each rpcSig / identity seal is honoured once (SET NX in Redis).
+  // Replay guard: each rpcSig / identity seal is honoured once (marker in Redis); a broker
+  // redelivery of an unfinished message runs again.
   const redisService = app.get(RedisService);
-  const claimRpcToken = (key: string, ttlSeconds: number) =>
-    redisService.claimOnce(key, ttlSeconds);
+  const replayGuard: RpcReplayGuard = {
+    claim: (key, redelivered) =>
+      redisService.claimRpcMessage(key, redelivered, RPC_REPLAY_TTL_SECONDS, RPC_MAX_ATTEMPTS),
+    done: (key) => redisService.completeRpcMessage(key, RPC_REPLAY_TTL_SECONDS),
+  };
   rmqMicroservice.useGlobalInterceptors(
     new RmqAckInterceptor(),
-    new RpcIdentityInterceptor(rpcKeys, claimRpcToken),
-    new RpcSignatureInterceptor(rpcKeys, claimRpcToken),
+    new RpcIdentityInterceptor(rpcKeys, replayGuard),
+    new RpcSignatureInterceptor(rpcKeys, replayGuard),
     new TraceContextInterceptor(),
   );
 

@@ -10,6 +10,8 @@ const resolveTrustProxy = jest.fn();
 
 jest.mock('dotenv/config', () => ({}));
 jest.mock('uuid', () => ({ v4: () => 'test-uuid' }));
+// AppModule thật chạy ConfigModule.forRoot khi import, nạp `.env` của máy (vd. PORT) đè lên môi trường test.
+jest.mock('../src/app.module', () => ({ AppModule: class {} }));
 jest.mock('@nestjs/core', () => ({
   ...jest.requireActual('@nestjs/core'),
   NestFactory: { create },
@@ -40,7 +42,10 @@ jest.mock('@packages/helpers/rmq-dead-letter.helper', () => ({
 
 const makeApp = () => {
   const microservice = { useGlobalFilters: jest.fn(), useGlobalInterceptors: jest.fn() };
-  const redis = { claimOnce: jest.fn().mockResolvedValue(true) };
+  const redis = {
+    claimRpcMessage: jest.fn().mockResolvedValue('run'),
+    completeRpcMessage: jest.fn().mockResolvedValue(undefined),
+  };
   const app = {
     get: jest.fn(() => redis),
     enableShutdownHooks: jest.fn(),
@@ -171,19 +176,22 @@ describe('Khởi động ứng dụng (main.ts)', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(text), 'Bootstrap');
   });
 
-  it('cơ chế chống phát lại RPC ghi khoá qua RedisService.claimOnce', async () => {
+  it('cơ chế chống phát lại RPC ghi trạng thái qua RedisService', async () => {
     const { app, microservice, redis } = makeApp();
     create.mockResolvedValue(app);
 
     await runMain();
     const interceptors = microservice.useGlobalInterceptors.mock.calls[0];
-    const identity = interceptors[1] as unknown as Record<string, unknown>;
-    const claim = Object.values(identity).find((v) => typeof v === 'function') as (
-      key: string,
-      ttl: number,
-    ) => Promise<boolean>;
+    const identity = interceptors[1] as unknown as {
+      guard: {
+        claim: (key: string, redelivered: boolean) => Promise<string>;
+        done: (key: string) => Promise<void>;
+      };
+    };
 
-    await expect(claim('khoa', 60)).resolves.toBe(true);
-    expect(redis.claimOnce).toHaveBeenCalledWith('khoa', 60);
+    await expect(identity.guard.claim('khoa', true)).resolves.toBe('run');
+    await identity.guard.done('khoa');
+    expect(redis.claimRpcMessage).toHaveBeenCalledWith('khoa', true, 87000, 3);
+    expect(redis.completeRpcMessage).toHaveBeenCalledWith('khoa', 87000);
   });
 });
