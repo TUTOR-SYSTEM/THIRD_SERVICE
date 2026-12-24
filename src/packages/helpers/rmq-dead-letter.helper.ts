@@ -5,8 +5,9 @@ import { connect, Options } from 'amqplib';
  * Dead-letter topology for the third-service work queue (report F-14, F-24).
  *
  * A message the handler rejects is nacked with `requeue=false`. Without a dead-letter exchange
- * RabbitMQ discards it. With one, the broker routes it to the DLQ so it can be inspected and
- * replayed.
+ * RabbitMQ discards it. With one, the broker routes it to the DLQ so it can be inspected.
+ * Signed or sealed messages cannot be replayed from there: the replay guard refuses them (403,
+ * then acked), so the sender must publish a new one.
  *
  * Retention (report F-24): a DLQ must not keep failed `email.*` payloads forever — they carry
  * one-time codes, verification tokens and (for `email.sendAccountCreated`) a plaintext password.

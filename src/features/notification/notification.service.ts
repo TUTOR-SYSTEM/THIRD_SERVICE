@@ -31,6 +31,21 @@ const CREATABLE_TYPES_BY_ROLE: Record<string, readonly string[]> = {
   TUTOR: ['TUTOR', 'STUDENT'],
 };
 
+/**
+ * A STUDENT or TUTOR writes free text only (report S-07): no action button or metadata, so their
+ * notification cannot pose as a system request such as a payment. An internal `redirectUrl` stays
+ * (the exercise deep links use it); an external one is dropped.
+ */
+function withoutActionFields(dto: CreateNotificationDto): CreateNotificationDto {
+  return {
+    ...dto,
+    actionType: undefined,
+    actionLabel: undefined,
+    metadata: undefined,
+    redirectUrl: dto.redirectUrl?.startsWith('/') ? dto.redirectUrl : undefined,
+  };
+}
+
 /** ADMIN is not restricted to the caller's own rows. */
 @Injectable()
 export class NotificationService {
@@ -55,9 +70,10 @@ export class NotificationService {
   }
 
   async createNotificationService(dto: CreateNotificationDto, role?: string) {
+    const trusted = role === 'ADMIN' || role === SYSTEM_ROLE;
+    if (!trusted) dto = withoutActionFields(dto);
     if (role === 'STUDENT') return this.createStudentToTutorNotification(dto);
 
-    const trusted = role === 'ADMIN' || role === SYSTEM_ROLE;
     if (!trusted && !CREATABLE_TYPES_BY_ROLE[role ?? '']?.includes(dto.type)) {
       throw new ForbiddenException(ERROR_MESSAGES.PERMISSION_DENIED);
     }
@@ -78,10 +94,13 @@ export class NotificationService {
       await this.assertTutorCanNotify(dto);
     }
 
+    // After the permission checks, so an unauthorised caller cannot probe which ids exist.
+    await this.assertReferencesExist(dto);
+
     const recipientIds = await this.resolveRecipientIds(dto);
     if (recipientIds.length === 0) {
-      // Nobody to address (e.g. an empty class): keep the row, visible to the sender only.
-      return this.repo.create({ ...dto, userId: null });
+      // A row without a recipient could never be read, marked or deleted by anyone.
+      throw new BadRequestException(ERROR_MESSAGES.NOTIFICATION_NO_RECIPIENT);
     }
     const [first] = await this.repo.createMany(recipientIds.map((userId) => ({ ...dto, userId })));
     return first;
@@ -124,6 +143,23 @@ export class NotificationService {
       if (studentId && !(await this.repo.tutorTeachesStudent(studentId, tutorId))) {
         throw new ForbiddenException(ERROR_MESSAGES.PERMISSION_DENIED);
       }
+    }
+  }
+
+  /**
+   * Missing references are the caller's mistake: answer 400 before the insert. Over RPC a foreign
+   * key violation would otherwise become a 500 and dead-letter the message.
+   */
+  private async assertReferencesExist(dto: CreateNotificationDto): Promise<void> {
+    if (dto.classId && !(await this.repo.classExists(dto.classId))) {
+      throw new BadRequestException(ERROR_MESSAGES.CLASS_NOT_FOUND);
+    }
+    const userIds = [
+      ...new Set([dto.senderId, dto.userId, dto.studentId].filter((id): id is string => !!id)),
+    ];
+    const found = await this.repo.existingUserIds(userIds);
+    if (found.length < userIds.length) {
+      throw new BadRequestException(ERROR_MESSAGES.USER_NOT_FOUND);
     }
   }
 

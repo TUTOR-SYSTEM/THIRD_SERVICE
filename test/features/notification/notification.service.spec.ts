@@ -16,6 +16,8 @@ describe('NotificationService', () => {
     createMany: jest.fn(),
     tutorOwnsClass: jest.fn(),
     tutorTeachesStudent: jest.fn(),
+    existingUserIds: jest.fn((ids: string[]) => Promise.resolve(ids)),
+    classExists: jest.fn().mockResolvedValue(true),
     studentIdsOfClass: jest.fn(),
     findAll: jest.fn(),
     findById: jest.fn(),
@@ -45,14 +47,41 @@ describe('NotificationService', () => {
       ]);
     });
 
-    it('lưu một dòng không địa chỉ khi không có người nhận nào', async () => {
-      repo.create.mockResolvedValue({ id: 'n0' });
+    it.each([
+      ['không có userId, studentId, classId', {}],
+      ['lớp không có học sinh', { classId: OTHER }],
+    ])('trả 400 và không lưu gì khi %s', async (_label, overrides) => {
       repo.studentIdsOfClass.mockResolvedValue([]);
 
       await expect(
+        service.createNotificationService(dto(overrides), 'ADMIN'),
+      ).rejects.toMatchObject({ status: 400, message: ERROR_MESSAGES.NOTIFICATION_NO_RECIPIENT });
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(repo.createMany).not.toHaveBeenCalled();
+    });
+
+    it.each(['senderId', 'userId', 'studentId'])(
+      'trả 400 USER_NOT_FOUND khi %s không tồn tại',
+      async (field) => {
+        repo.existingUserIds.mockImplementationOnce((ids: string[]) =>
+          Promise.resolve(ids.filter((id) => id !== OTHER)),
+        );
+
+        await expect(
+          service.createNotificationService(dto({ userId: ID, [field]: OTHER }), 'ADMIN'),
+        ).rejects.toMatchObject({ status: 400, message: ERROR_MESSAGES.USER_NOT_FOUND });
+        expect(repo.create).not.toHaveBeenCalled();
+        expect(repo.createMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('trả 400 CLASS_NOT_FOUND khi lớp không tồn tại', async () => {
+      repo.classExists.mockResolvedValueOnce(false);
+
+      await expect(
         service.createNotificationService(dto({ classId: OTHER }), 'ADMIN'),
-      ).resolves.toEqual({ id: 'n0' });
-      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ userId: null }));
+      ).rejects.toMatchObject({ status: 400, message: ERROR_MESSAGES.CLASS_NOT_FOUND });
+      expect(repo.createMany).not.toHaveBeenCalled();
     });
 
     describe('quy tắc người nhận của TUTOR', () => {
@@ -144,6 +173,49 @@ describe('NotificationService', () => {
       });
     });
 
+    describe('nút hành động do người dùng đặt (S-07)', () => {
+      const action = {
+        userId: OTHER,
+        actionType: 'PAYMENT',
+        actionLabel: 'Thanh toán ngay',
+        metadata: { amount: 1 },
+      };
+      const saved = () => repo.createMany.mock.calls[0][0][0];
+
+      beforeEach(() => {
+        repo.tutorTeachesStudent.mockResolvedValue(true);
+        repo.createMany.mockResolvedValue([{ id: 'n' }]);
+      });
+
+      it.each([
+        ['STUDENT', 'TUTOR'],
+        ['TUTOR', 'STUDENT'],
+      ])('bỏ actionType/actionLabel/metadata của %s, giữ đường dẫn nội bộ', async (role, type) => {
+        await service.createNotificationService(
+          dto({ ...action, type, redirectUrl: '/classes/1' }),
+          role,
+        );
+
+        expect(saved()).toMatchObject({ userId: OTHER, redirectUrl: '/classes/1' });
+        expect(saved().actionType).toBeUndefined();
+        expect(saved().actionLabel).toBeUndefined();
+        expect(saved().metadata).toBeUndefined();
+      });
+
+      it('bỏ đường dẫn ra ngoài của người dùng', async () => {
+        await service.createNotificationService(
+          dto({ ...action, type: 'TUTOR', redirectUrl: 'https://pay.example.com' }),
+          'STUDENT',
+        );
+        expect(saved().redirectUrl).toBeUndefined();
+      });
+
+      it('ADMIN giữ nguyên', async () => {
+        await service.createNotificationService(dto(action), 'ADMIN');
+        expect(saved()).toMatchObject({ actionType: 'PAYMENT', metadata: { amount: 1 } });
+      });
+    });
+
     it('từ chối khi thiếu senderId với USER_ID_NOT_VALID và không ghi dữ liệu', async () => {
       await expect(
         service.createNotificationService(dto({ senderId: undefined }), 'ADMIN'),
@@ -173,10 +245,13 @@ describe('NotificationService', () => {
     });
 
     it('cho phép bỏ trống các id khoá ngoại tuỳ chọn', async () => {
-      repo.create.mockResolvedValue({ id: 'n2' });
+      repo.createMany.mockResolvedValue([{ id: 'n2' }]);
 
       await expect(
-        service.createNotificationService(dto({ classId: null, studentId: undefined }), 'ADMIN'),
+        service.createNotificationService(
+          dto({ userId: OTHER, classId: null, studentId: undefined }),
+          'ADMIN',
+        ),
       ).resolves.toEqual({
         id: 'n2',
       });

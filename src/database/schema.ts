@@ -45,7 +45,12 @@ export const assignmentStatusEnum = pgEnum('assignment_status', [
   'OVERDUE',
   'IN_PROGRESS',
 ]);
-export const exerciseStatusEnum = pgEnum('exercise_status', ['SUBMITTED', 'GRADED', 'RESUBMIT']);
+export const exerciseStatusEnum = pgEnum('exercise_status', [
+  'SUBMITTED',
+  'GRADING',
+  'GRADED',
+  'RESUBMIT',
+]);
 export const tuitionStatusEnum = pgEnum('tuition_status', ['PAID', 'UNPAID', 'OVERDUE']);
 export const aiMessageRoleEnum = pgEnum('ai_message_role', ['USER', 'ASSISTANT']);
 export const conversationTypeEnum = pgEnum('conversation_type', ['DIRECT', 'GROUP', 'CLASS']);
