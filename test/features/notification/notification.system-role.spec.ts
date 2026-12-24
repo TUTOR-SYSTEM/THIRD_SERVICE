@@ -4,7 +4,7 @@ import type { NotificationRepository } from 'src/features/notification/notificat
 const SENDER = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const USER = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
-describe('NotificationService: SYSTEM role (internal services)', () => {
+describe('NotificationService: vai trò SYSTEM (dịch vụ nội bộ)', () => {
   const repo = {
     create: jest.fn(),
     createMany: jest.fn(),
@@ -30,11 +30,11 @@ describe('NotificationService: SYSTEM role (internal services)', () => {
     repo.tutorOwnsClass.mockResolvedValue(false);
   });
 
-  it('exposes the SYSTEM role constant', () => {
+  it('công khai hằng số vai trò SYSTEM', () => {
     expect(SYSTEM_ROLE).toBe('SYSTEM');
   });
 
-  it('creates any type to a user without the tutor ownership checks', async () => {
+  it('tạo mọi loại cho một người dùng mà không kiểm tra quyền sở hữu của gia sư', async () => {
     await expect(
       service.createNotificationService(dto({ type: 'SYSTEM' }), SYSTEM_ROLE),
     ).resolves.toEqual({ id: 'n1' });
@@ -43,7 +43,7 @@ describe('NotificationService: SYSTEM role (internal services)', () => {
     expect(repo.createMany).toHaveBeenCalledWith([expect.objectContaining({ userId: USER })]);
   });
 
-  it('keeps rejecting an unknown role', async () => {
+  it('vẫn từ chối vai trò không xác định', async () => {
     await expect(service.createNotificationService(dto(), 'PARENT')).rejects.toThrow();
     expect(repo.createMany).not.toHaveBeenCalled();
   });

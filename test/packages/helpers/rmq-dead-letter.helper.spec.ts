@@ -13,7 +13,7 @@ import {
 
 jest.mock('amqplib', () => ({ connect: jest.fn() }));
 
-describe('rmq dead-letter helper (report F-14, F-24)', () => {
+describe('Helper dead-letter của rmq (báo cáo F-14, F-24)', () => {
   const channel = {
     assertExchange: jest.fn().mockResolvedValue({}),
     assertQueue: jest.fn().mockResolvedValue({}),
@@ -36,7 +36,7 @@ describe('rmq dead-letter helper (report F-14, F-24)', () => {
 
   afterEach(() => warn.mockRestore());
 
-  it('derives the DLX, DLQ and routing key from the work queue name', () => {
+  it('suy ra DLX, DLQ và routing key từ tên hàng đợi chính', () => {
     expect(deadLetterNames('third_queue')).toEqual({
       exchange: 'third_queue.dlx',
       queue: 'third_queue.dlq',
@@ -44,7 +44,7 @@ describe('rmq dead-letter helper (report F-14, F-24)', () => {
     });
   });
 
-  it('declares a durable direct exchange, a durable DLQ with retention limits and binds them', async () => {
+  it('khai báo exchange direct bền, DLQ bền có giới hạn lưu giữ và gắn binding', async () => {
     const names = await assertDeadLetterTopology('amqp://x', 'third_queue');
     expect(connect).toHaveBeenCalledWith('amqp://x');
     expect(channel.assertExchange).toHaveBeenCalledWith('third_queue.dlx', 'direct', {
@@ -63,19 +63,19 @@ describe('rmq dead-letter helper (report F-14, F-24)', () => {
     expect(connection.close).toHaveBeenCalled();
   });
 
-  it('never declares or alters the work queue itself', async () => {
+  it('không bao giờ khai báo hay sửa hàng đợi chính', async () => {
     await assertDeadLetterTopology('amqp://x', 'third_queue');
     const declared = channel.assertQueue.mock.calls.map((c) => c[0]);
     expect(declared).not.toContain('third_queue');
   });
 
-  it('closes the connection even when a declaration fails', async () => {
+  it('đóng kết nối kể cả khi khai báo thất bại', async () => {
     channel.assertExchange.mockRejectedValueOnce(new Error('denied'));
     await expect(assertDeadLetterTopology('amqp://x', 'third_queue')).rejects.toThrow('denied');
     expect(connection.close).toHaveBeenCalled();
   });
 
-  it('keeps booting when the DLQ already exists with other arguments (F-24)', async () => {
+  it('vẫn khởi động khi DLQ đã tồn tại với tham số khác (F-24)', async () => {
     const precondition = Object.assign(
       new Error('Channel closed by server: 406 (PRECONDITION_FAILED)'),
       { code: 406 },
@@ -93,7 +93,7 @@ describe('rmq dead-letter helper (report F-14, F-24)', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('third-dlq-retention'));
   });
 
-  it('exposes the retention arguments and one-time policy command (F-24)', () => {
+  it('công bố tham số lưu giữ và lệnh đặt policy một lần (F-24)', () => {
     expect(deadLetterQueueArguments()).toEqual({
       'x-message-ttl': 3_600_000,
       'x-max-length': 5_000,
@@ -103,18 +103,18 @@ describe('rmq dead-letter helper (report F-14, F-24)', () => {
     );
   });
 
-  it('does not throw at boot when the broker is unavailable (report F-33)', async () => {
+  it('không ném lỗi lúc khởi động khi broker không sẵn sàng (báo cáo F-33)', async () => {
     (connect as unknown as jest.Mock).mockRejectedValueOnce(new Error('ECONNREFUSED'));
     await expect(assertDeadLetterTopologySafe('amqp://x', 'third_queue', 50)).resolves.toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('starting without declaring'));
   });
 
-  it('times out a hanging broker connection instead of blocking boot (report F-33)', async () => {
+  it('hết giờ với kết nối broker bị treo thay vì chặn khởi động (báo cáo F-33)', async () => {
     (connect as unknown as jest.Mock).mockReturnValueOnce(new Promise(() => undefined));
     await expect(assertDeadLetterTopologySafe('amqp://x', 'third_queue', 10)).resolves.toBeNull();
   });
 
-  it('builds the broker policy command for the work queue', () => {
+  it('dựng lệnh policy của broker cho hàng đợi chính', () => {
     expect(deadLetterPolicyCommand('third_queue')).toBe(
       'rabbitmqctl set_policy third-dlx "^third_queue$" \'{"dead-letter-exchange":"third_queue.dlx","dead-letter-routing-key":"third_queue.dlq"}\' --apply-to queues',
     );

@@ -20,27 +20,27 @@ const make = (extra: Record<string, string | undefined> = {}) => {
 };
 
 // F-25
-describe('EmailService test email (review-fix F-25)', () => {
+describe('Email thử của EmailService (sửa sau review F-25)', () => {
   beforeEach(() => {
     sendMock.mockReset().mockResolvedValue({ messageId: 'm' });
     delete process.env.TEST_EMAIL_RECIPIENT;
   });
   afterEach(() => delete process.env.TEST_EMAIL_RECIPIENT);
 
-  it('rejects with 400/503 when TEST_EMAIL_RECIPIENT is not set', async () => {
+  it('từ chối với 400/503 khi chưa đặt TEST_EMAIL_RECIPIENT', async () => {
     await expect(make().testSendEmailService()).rejects.toMatchObject({
       status: 503,
     });
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it('sends to the recipient from TEST_EMAIL_RECIPIENT (config or env)', async () => {
+  it('gửi tới người nhận lấy từ TEST_EMAIL_RECIPIENT (config hoặc env)', async () => {
     process.env.TEST_EMAIL_RECIPIENT = 'qa@example.com';
     await make({ TEST_EMAIL_RECIPIENT: 'qa@example.com' }).testSendEmailService();
     expect(sendMock).toHaveBeenCalledWith(expect.objectContaining({ to: 'qa@example.com' }));
   });
 
-  it('has no hardcoded personal email in the source', () => {
+  it('không có email cá nhân viết cứng trong mã nguồn', () => {
     const src = readFileSync(
       join(__dirname, '../../../src/features/email/email.service.ts'),
       'utf8',

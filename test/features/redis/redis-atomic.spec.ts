@@ -5,7 +5,7 @@ import { RedisService } from '../../../src/features/redis/redis.service';
 
 const cfg = () => ({ get: jest.fn(() => undefined) }) as unknown as ConfigService;
 
-describe('RedisService atomic helpers', () => {
+describe('Các hàm nguyên tử của RedisService', () => {
   let service: RedisService;
 
   beforeEach(() => {
@@ -17,7 +17,7 @@ describe('RedisService atomic helpers', () => {
     await service.onModuleDestroy();
   });
 
-  it('claimOnce uses SET NX EX and reports whether this call created the key', async () => {
+  it('claimOnce dùng SET NX EX và cho biết lần gọi này có tạo khoá hay không', async () => {
     const spy = jest
       .spyOn(service.client, 'set')
       .mockResolvedValueOnce('OK' as never)
@@ -28,27 +28,27 @@ describe('RedisService atomic helpers', () => {
     expect(spy).toHaveBeenCalledWith('rpc-replay:sig:a', '1', 'EX', 600, 'NX');
   });
 
-  it('getdel uses GETDEL so the read and the delete are one atomic step', async () => {
+  it('getdel dùng GETDEL để đọc và xoá trong một bước nguyên tử', async () => {
     const spy = jest.spyOn(service.client, 'getdel').mockResolvedValue('user-1');
 
     await expect(service.getdel('reset-password:abc')).resolves.toBe('user-1');
     expect(spy).toHaveBeenCalledWith('reset-password:abc');
   });
 
-  it('getdel returns null for a missing or already-consumed key', async () => {
+  it('getdel trả null với khoá không tồn tại hoặc đã bị dùng', async () => {
     jest.spyOn(service.client, 'getdel').mockResolvedValue(null);
 
     await expect(service.getdel('reset-password:gone')).resolves.toBeNull();
   });
 
-  it('getdel rejects an empty key without touching Redis', async () => {
+  it('getdel từ chối khoá rỗng mà không chạm Redis', async () => {
     const spy = jest.spyOn(service.client, 'getdel');
 
     await expect(service.getdel('')).rejects.toBeInstanceOf(BadRequestException);
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('incrWithWindow runs one Lua script that sets the TTL only on first creation', async () => {
+  it('incrWithWindow chạy một script Lua, chỉ đặt TTL khi tạo khoá lần đầu', async () => {
     const spy = jest.spyOn(service.client, 'eval').mockResolvedValue(3);
 
     await expect(service.incrWithWindow('login-fail:a@b.c', 900)).resolves.toBe(3);
@@ -62,7 +62,7 @@ describe('RedisService atomic helpers', () => {
     expect(windowSeconds).toBe(900);
   });
 
-  it.each([0, -1, 1.5, Number.NaN])('incrWithWindow rejects window %p', async (windowSeconds) => {
+  it.each([0, -1, 1.5, Number.NaN])('incrWithWindow từ chối window %p', async (windowSeconds) => {
     const spy = jest.spyOn(service.client, 'eval');
 
     await expect(service.incrWithWindow('login-fail:k', windowSeconds)).rejects.toBeInstanceOf(
@@ -72,7 +72,7 @@ describe('RedisService atomic helpers', () => {
   });
 });
 
-describe('RedisRpcController atomic patterns', () => {
+describe('Các pattern nguyên tử của RedisRpcController', () => {
   const makeService = () =>
     ({
       getdel: jest.fn(),
@@ -82,7 +82,7 @@ describe('RedisRpcController atomic patterns', () => {
       incrWithWindow: jest.Mock;
     };
 
-  it('redis.getdel forwards the key and replies with the stored value', async () => {
+  it('redis.getdel chuyển khoá đi và trả về giá trị đã lưu', async () => {
     const service = makeService();
     service.getdel.mockResolvedValue('user-1');
     const controller = new RedisRpcController(service);
@@ -91,7 +91,7 @@ describe('RedisRpcController atomic patterns', () => {
     expect(service.getdel).toHaveBeenCalledWith('reset-password:abc');
   });
 
-  it('redis.getdel replies 404 when the key is missing or already consumed', async () => {
+  it('redis.getdel trả 404 khi khoá không tồn tại hoặc đã bị dùng', async () => {
     const service = makeService();
     service.getdel.mockResolvedValue(null);
     const controller = new RedisRpcController(service);
@@ -101,7 +101,7 @@ describe('RedisRpcController atomic patterns', () => {
     });
   });
 
-  it('redis.incr replies with the count in an object (never undefined)', async () => {
+  it('redis.incr trả số đếm trong một object (không bao giờ undefined)', async () => {
     const service = makeService();
     service.incrWithWindow.mockResolvedValue(2);
     const controller = new RedisRpcController(service);
@@ -112,7 +112,7 @@ describe('RedisRpcController atomic patterns', () => {
     expect(service.incrWithWindow).toHaveBeenCalledWith('login-fail:a', 900);
   });
 
-  it('redis.incr rejects a missing key or a non-positive window', async () => {
+  it('redis.incr từ chối khi thiếu khoá hoặc window không dương', async () => {
     const service = makeService();
     const controller = new RedisRpcController(service);
 

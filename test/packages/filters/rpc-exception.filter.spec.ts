@@ -12,7 +12,7 @@ const toPayload = (exception: unknown): Promise<RpcErrorPayload> =>
   });
 
 describe('RpcExceptionFilter', () => {
-  it('maps an HttpException to a serializable payload with its status and message', async () => {
+  it('đổi HttpException thành payload tuần tự hoá được với đúng mã và thông điệp', async () => {
     const payload = await toPayload(new BadRequestException('Name is required'));
 
     expect(payload).toEqual({
@@ -23,7 +23,7 @@ describe('RpcExceptionFilter', () => {
     });
   });
 
-  it('keeps an array of validation messages and field errors', async () => {
+  it('giữ mảng thông điệp kiểm tra dữ liệu và lỗi theo trường', async () => {
     const errors = [{ path: ['x'], message: 'bad' }];
     const payload = await toPayload(new BadRequestException({ message: ['x is bad'], errors }));
 
@@ -31,14 +31,14 @@ describe('RpcExceptionFilter', () => {
     expect(payload.errors).toEqual(errors);
   });
 
-  it('uses the exception message when the response body is a plain string', async () => {
+  it('dùng thông điệp của exception khi body phản hồi là chuỗi thuần', async () => {
     const payload = await toPayload(new HttpException('plain', HttpStatus.CONFLICT));
 
     expect(payload.statusCode).toBe(409);
     expect(payload.message).toBe('plain');
   });
 
-  it('preserves the origin serviceName when relaying another service error', async () => {
+  it('giữ serviceName gốc khi chuyển tiếp lỗi của dịch vụ khác', async () => {
     const payload = await toPayload(
       new HttpException({ message: 'not found', serviceName: 'user' }, 404),
     );
@@ -46,7 +46,7 @@ describe('RpcExceptionFilter', () => {
     expect(payload.serviceName).toBe('user');
   });
 
-  it('wraps a non-HTTP Error as a 500 with a generic message', async () => {
+  it('bọc Error không phải HTTP thành 500 với thông điệp chung', async () => {
     const payload = await toPayload(new Error('db exploded'));
 
     expect(payload).toEqual({
@@ -56,7 +56,7 @@ describe('RpcExceptionFilter', () => {
     });
   });
 
-  it('uses a generic message for non-Error throwables', async () => {
+  it('dùng thông điệp chung cho giá trị ném ra không phải Error', async () => {
     const payload = await toPayload('weird');
 
     expect(payload).toEqual({

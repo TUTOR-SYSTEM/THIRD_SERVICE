@@ -16,12 +16,12 @@ function ctx(pattern: string, data: unknown): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
-describe('TraceContextInterceptor review fixes', () => {
+describe('TraceContextInterceptor, các sửa đổi sau review', () => {
   beforeEach(() => {
     Logger.overrideLogger(false);
   });
 
-  it('F-36 teardown unsubscribes the inner subscription', () => {
+  it('F-36 khi teardown thì huỷ đăng ký subscription bên trong', () => {
     let unsubscribed = false;
     const inner = new Observable(() => () => {
       unsubscribed = true;

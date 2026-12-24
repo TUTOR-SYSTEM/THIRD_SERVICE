@@ -32,16 +32,16 @@ const f = (o: Record<string, unknown>): any => ({
 
 const ADMIN = { id: 'u1', role: 'ADMIN', email: 'a@x.y', typ: 'access', sid: 's' } as never;
 
-describe('uploads review fixes (group B)', () => {
+describe('sửa sau review cho uploads (nhóm B)', () => {
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => jest.restoreAllMocks());
 
-  describe('HTTP controller metadata', () => {
+  describe('metadata của controller HTTP', () => {
     it.each(['upload', 'uploadMultiple', 'download', 'delete'] as const)(
-      '%s requires a JWT (not @Public)',
+      '%s yêu cầu JWT (không @Public)',
       (h) => {
         const r = new Reflector();
         expect(
@@ -50,7 +50,7 @@ describe('uploads review fixes (group B)', () => {
       },
     );
 
-    it('multer limits 10MB / 5 files (contract C5)', () => {
+    it('giới hạn multer 10MB / 5 tệp (hợp đồng C5)', () => {
       const imports = Reflect.getMetadata('imports', UploadModule) as any[];
       const prov = imports
         .flatMap((i) => i.providers ?? [])
@@ -61,8 +61,8 @@ describe('uploads review fixes (group B)', () => {
     });
   });
 
-  describe('service.upload validation', () => {
-    it('rejects file > 10MB with 400', async () => {
+  describe('kiểm tra dữ liệu trong service.upload', () => {
+    it('từ chối tệp > 10MB với 400', async () => {
       const { svc, send } = mk();
       const big = Buffer.alloc(10 * MB + 1);
       await expect(
@@ -80,7 +80,7 @@ describe('uploads review fixes (group B)', () => {
       ['a.html', 'text/plain'],
       ['a.svg', 'image/png'],
       ['a.exe', 'application/octet-stream'],
-    ])('rejects %s (%s) with 400', async (originalname, mimetype) => {
+    ])('từ chối %s (%s) với 400', async (originalname, mimetype) => {
       const { svc, send } = mk();
       await expect(svc.upload(f({ originalname, mimetype }))).rejects.toBeInstanceOf(
         BadRequestException,
@@ -88,7 +88,7 @@ describe('uploads review fixes (group B)', () => {
       expect(send).not.toHaveBeenCalled();
     });
 
-    it('docx: attachment disposition, whitelisted content type and ext', async () => {
+    it('docx: disposition dạng attachment, content type và phần mở rộng theo whitelist', async () => {
       const { svc, send } = mk();
       const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       const res = await svc.upload(
@@ -101,7 +101,7 @@ describe('uploads review fixes (group B)', () => {
       expect(res.key).toMatch(/^uploads\//);
     });
 
-    it('does not trust client mimetype for dangerous ext mismatch (pdf ext declared text/html)', async () => {
+    it('không tin mimetype client gửi khi lệch phần mở rộng nguy hiểm (pdf khai text/html)', async () => {
       const { svc, send } = mk();
       await svc.upload(f({ originalname: 'a.pdf', mimetype: 'text/html' })).catch(() => undefined);
       const put = send.mock.calls.map((c) => c[0]).find((c) => c instanceof PutObjectCommand);
@@ -109,9 +109,9 @@ describe('uploads review fixes (group B)', () => {
     });
   });
 
-  describe('key validation (download/delete)', () => {
+  describe('kiểm tra khoá (download/delete)', () => {
     it.each(['../x', 'uploads/../x', 'other/a.jpg', '/uploads/a.jpg', 'a.jpg'])(
-      'download+delete reject %s with 400',
+      'download và delete từ chối %s với 400',
       async (key) => {
         const { svc, send } = mk();
         await expect(svc.download(key)).rejects.toBeInstanceOf(BadRequestException);
@@ -120,21 +120,21 @@ describe('uploads review fixes (group B)', () => {
       },
     );
 
-    it('accepts uploads/ keys', async () => {
+    it('chấp nhận khoá uploads/', async () => {
       const { svc, send } = mk();
       await svc.delete('uploads/a.pdf');
       expect(send).toHaveBeenCalled();
     });
   });
 
-  describe('F-28/F-39 missing config', () => {
-    it('provider returns null and warns (does not throw) when R2 vars missing', () => {
+  describe('F-28/F-39 thiếu cấu hình', () => {
+    it('provider trả null và cảnh báo (không ném lỗi) khi thiếu biến R2', () => {
       const factory = (S3ClientProvider as any).useFactory as (c: ConfigService) => unknown;
       expect(factory(cfg({}))).toBeNull();
       expect(Logger.prototype.warn).toHaveBeenCalled();
     });
 
-    it('upload/download/delete throw HttpException (503/502) when s3 is null', async () => {
+    it('upload/download/delete ném HttpException (503/502) khi s3 là null', async () => {
       const svc = new UploadService(null, config);
       for (const p of [
         svc.upload(f({})),
@@ -150,7 +150,7 @@ describe('uploads review fixes (group B)', () => {
       }
     });
 
-    it('missing CLOUDFLARE_R2_PUBLIC_URL -> HttpException, never "undefined/..."', async () => {
+    it('thiếu CLOUDFLARE_R2_PUBLIC_URL -> HttpException, không bao giờ ra "undefined/..."', async () => {
       const send = jest.fn().mockResolvedValue({});
       const svc = new UploadService(
         { send } as unknown as S3Client,
@@ -165,7 +165,7 @@ describe('uploads review fixes (group B)', () => {
     });
   });
 
-  describe('F-26 download stream safety', () => {
+  describe('F-26 an toàn khi stream tải xuống', () => {
     const makeRes = () => {
       const res: any = new PassThrough();
       res.setHeader = jest.fn();
@@ -183,7 +183,7 @@ describe('uploads review fixes (group B)', () => {
       return new UploadController(service as unknown as UploadService);
     };
 
-    it('stream error does not crash and destroys res', async () => {
+    it('lỗi stream không làm sập tiến trình và huỷ res', async () => {
       const stream = new Readable({
         read() {
           this.destroy(new Error('boom'));
@@ -198,7 +198,7 @@ describe('uploads review fixes (group B)', () => {
       expect(res.destroyed).toBe(true);
     });
 
-    it('res close destroys source stream', async () => {
+    it('res đóng thì huỷ stream nguồn', async () => {
       const stream = new Readable({ read() {} });
       const res = makeRes();
       await ctl(stream).download(ADMIN, 'uploads/a.pdf', res);
@@ -208,8 +208,8 @@ describe('uploads review fixes (group B)', () => {
     });
   });
 
-  describe('RPC size check', () => {
-    it('upload.upload rejects > 10MB decoded buffer', async () => {
+  describe('kiểm tra kích thước qua RPC', () => {
+    it('upload.upload từ chối buffer giải mã > 10MB', async () => {
       const service = {
         upload: jest.fn(),
         uploadMultiple: jest.fn(),

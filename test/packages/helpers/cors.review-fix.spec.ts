@@ -2,17 +2,17 @@ import { resolveCorsOrigins, resolveTrustProxy } from '../../../src/packages/hel
 import { sanitizeLogMessage } from '../../../src/packages/helpers/sanitize-log.helper';
 
 describe('resolveCorsOrigins (F-18)', () => {
-  it('uses the trimmed CORS_ORIGINS allowlist, dropping empties', () => {
+  it('dùng allowlist CORS_ORIGINS đã cắt khoảng trắng, bỏ mục rỗng', () => {
     expect(resolveCorsOrigins({ CORS_ORIGINS: ' https://a.com, ,https://b.com ,' } as any)).toEqual(
       ['https://a.com', 'https://b.com'],
     );
   });
-  it('allowlist wins even in production', () => {
+  it('allowlist được ưu tiên kể cả ở production', () => {
     expect(
       resolveCorsOrigins({ CORS_ORIGINS: 'https://a.com', NODE_ENV: 'production' } as any),
     ).toEqual(['https://a.com']);
   });
-  it('is true only for development/test without an allowlist, false otherwise', () => {
+  it('chỉ trả true cho development/test khi không có allowlist, còn lại false', () => {
     expect(resolveCorsOrigins({} as any)).toBe(false);
     expect(resolveCorsOrigins({ NODE_ENV: 'development', CORS_ORIGINS: '  ' } as any)).toBe(true);
     expect(resolveCorsOrigins({ NODE_ENV: 'test' } as any)).toBe(true);
@@ -35,15 +35,15 @@ describe('resolveTrustProxy (F-16)', () => {
 });
 
 describe('sanitizeLogMessage (F-20)', () => {
-  it('strips params from a Failed query message', () => {
+  it('bỏ tham số khỏi thông điệp Failed query', () => {
     const out = sanitizeLogMessage('Failed query: select 1 where e = $1\nparams: secret@x.com');
     expect(out).toContain('Failed query: select 1');
     expect(out).not.toContain('secret@x.com');
   });
-  it('leaves other messages untouched', () => {
+  it('giữ nguyên các thông điệp khác', () => {
     expect(sanitizeLogMessage('boom params: x')).toBe('boom params: x');
   });
-  it('leaves a Failed query without params untouched', () => {
+  it('giữ nguyên Failed query không có tham số', () => {
     expect(sanitizeLogMessage('Failed query: select 1')).toBe('Failed query: select 1');
   });
 });

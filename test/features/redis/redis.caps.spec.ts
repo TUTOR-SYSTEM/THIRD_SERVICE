@@ -19,8 +19,8 @@ function makeService() {
   return { svc: svc as RedisService, client };
 }
 
-describe('Redis caps (report F-11)', () => {
-  it('rejects a TTL above 30 days and accepts the limit', async () => {
+describe('Giới hạn của Redis (báo cáo F-11)', () => {
+  it('từ chối TTL trên 30 ngày và chấp nhận đúng mức giới hạn', async () => {
     const { svc, client } = makeService();
     await expect(svc.set('cache:x', 'v', REDIS_TTL_MAX_SECONDS + 1)).rejects.toBeInstanceOf(
       BadRequestException,
@@ -29,35 +29,35 @@ describe('Redis caps (report F-11)', () => {
     expect(client.set).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects a window above 1 day in incrWithWindow', async () => {
+  it('từ chối window trên 1 ngày trong incrWithWindow', async () => {
     const { svc } = makeService();
     await expect(
       svc.incrWithWindow('login-fail:k', REDIS_WINDOW_MAX_SECONDS + 1),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('refuses incr on a key family outside the allowlist, without touching Redis (F-11)', async () => {
+  it('từ chối incr trên họ khoá ngoài allowlist mà không chạm Redis (F-11)', async () => {
     const { svc, client } = makeService();
     await expect(svc.incrWithWindow('cache:x', 60)).rejects.toBeInstanceOf(BadRequestException);
     await expect(svc.incrWithWindow('session:abc', 60)).rejects.toBeInstanceOf(BadRequestException);
     expect(client.eval).not.toHaveBeenCalled();
   });
 
-  it('allows incr on the counter families the callers use', async () => {
+  it('cho phép incr trên các họ bộ đếm mà bên gọi sử dụng', async () => {
     const { svc, client } = makeService();
     client.eval.mockResolvedValue(1);
     await expect(svc.incrWithWindow('login-fail:deadbeef', 900)).resolves.toBe(1);
     expect(client.eval).toHaveBeenCalledTimes(1);
   });
 
-  it('allows incr on the mail-rate family used by the email RPC (report F-21)', async () => {
+  it('cho phép incr trên họ mail-rate dùng bởi email RPC (báo cáo F-21)', async () => {
     const { svc, client } = makeService();
     client.eval.mockResolvedValue(1);
     await expect(svc.incrWithWindow('mail-rate:otp:' + 'a'.repeat(64), 3600)).resolves.toBe(1);
     expect(client.eval).toHaveBeenCalledTimes(1);
   });
 
-  it('allows incr on the address-based reset/verify counters used by `user` (F-21 follow-up)', async () => {
+  it('cho phép incr trên bộ đếm reset/verify theo địa chỉ mà `user` dùng (tiếp nối F-21)', async () => {
     const { svc, client } = makeService();
     client.eval.mockResolvedValue(1);
     await expect(
@@ -72,7 +72,7 @@ describe('Redis caps (report F-11)', () => {
     expect(client.eval).toHaveBeenCalledTimes(3);
   });
 
-  it('caps key length and value bytes for every caller (report F-31)', async () => {
+  it('giới hạn độ dài khoá và số byte giá trị cho mọi bên gọi (báo cáo F-31)', async () => {
     const { svc, client } = makeService();
     const longKey = 'k'.repeat(REDIS_MAX_KEY_LENGTH + 1);
 
@@ -84,7 +84,7 @@ describe('Redis caps (report F-11)', () => {
     expect(client.del).not.toHaveBeenCalled();
   });
 
-  it('accepts a value at the byte cap and rejects one byte over (report F-31)', async () => {
+  it('chấp nhận giá trị đúng giới hạn byte và từ chối khi vượt một byte (báo cáo F-31)', async () => {
     const { svc, client } = makeService();
     const atCap = 'x'.repeat(REDIS_MAX_VALUE_BYTES);
 
@@ -93,14 +93,14 @@ describe('Redis caps (report F-11)', () => {
     expect(client.set).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects more than the per-call key limit in del', async () => {
+  it('từ chối del khi vượt giới hạn số khoá mỗi lần gọi', async () => {
     const { svc, client } = makeService();
     const keys = Array.from({ length: REDIS_MAX_KEYS_PER_CALL + 1 }, (_, i) => 'cache:' + i);
     await expect(svc.del(...keys)).rejects.toBeInstanceOf(BadRequestException);
     expect(client.del).not.toHaveBeenCalled();
   });
 
-  it('RPC redis.del (event) refuses too many keys before touching Redis', () => {
+  it('RPC redis.del (event) từ chối quá nhiều khoá trước khi chạm Redis', () => {
     const redis = { del: jest.fn() };
     const rpc = new RedisRpcController(redis as unknown as RedisService);
     const keys = Array.from({ length: REDIS_MAX_KEYS_PER_CALL + 1 }, (_, i) => 'cache:' + i);

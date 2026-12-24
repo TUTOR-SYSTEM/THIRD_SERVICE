@@ -25,7 +25,7 @@ const next = (seen: { data?: unknown }): CallHandler => ({
 describe('RpcIdentityInterceptor', () => {
   const interceptor = new RpcIdentityInterceptor([SECRET]);
 
-  it('passes a sealed message and strips the seal before the handler', async () => {
+  it('cho thông điệp đã niêm phong đi qua và bỏ niêm phong trước khi tới handler', async () => {
     const sealed = sealRpcIdentity({ userId: 'u1', role: 'TUTOR' }, 'class.getAll', SECRET);
     const data = { ...sealed };
     const seen: { data?: unknown } = {};
@@ -37,13 +37,13 @@ describe('RpcIdentityInterceptor', () => {
     expect(data).toEqual({ userId: 'u1', role: 'TUTOR' });
   });
 
-  it('rejects an unsealed message that names a user with 403', () => {
+  it('từ chối với 403 thông điệp chưa niêm phong mà có nêu người dùng', () => {
     expect(() =>
       interceptor.intercept(rpcContext('class.delete', { userId: 'u1', role: 'ADMIN' }), next({})),
     ).toThrow(ForbiddenException);
   });
 
-  it('lets messages without identity through', async () => {
+  it('cho thông điệp không có danh tính đi qua', async () => {
     await expect(
       lastValueFrom(interceptor.intercept(rpcContext('redis.get', { key: 'k' }), next({}))),
     ).resolves.toBe('ok');

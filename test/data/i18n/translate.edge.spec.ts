@@ -5,21 +5,21 @@ const dict = {
   EMPTY: {} as unknown as { vi: string; en: string },
 } as unknown as TranslationDict;
 
-describe('translateMessage — fallback edge cases', () => {
-  it('returns an empty string for an undefined or empty message', () => {
+describe('translateMessage — các trường hợp biên khi dự phòng', () => {
+  it('trả về chuỗi rỗng khi thông báo undefined hoặc rỗng', () => {
     expect(translateMessage(dict, undefined, 'en')).toBe('');
     expect(translateMessage(dict, '', 'en')).toBe('');
   });
 
-  it('returns the raw code when an exact entry has no translation at all', () => {
+  it('trả về nguyên mã khi mục khớp chính xác không có bản dịch nào', () => {
     expect(translateMessage(dict, 'EMPTY', 'en')).toBe('EMPTY');
   });
 
-  it('keeps the code when a composed message has an entry with no translation', () => {
+  it('giữ nguyên mã khi thông báo ghép có mục nhưng thiếu bản dịch', () => {
     expect(translateMessage(dict, 'EMPTY: detail', 'en')).toBe('EMPTY: detail');
   });
 
-  it('ignores a ": " separator at the very start of the message', () => {
+  it('bỏ qua dấu phân cách ": " nằm ngay đầu thông báo', () => {
     expect(translateMessage(dict, ': orphan', 'en')).toBe(': orphan');
   });
 });

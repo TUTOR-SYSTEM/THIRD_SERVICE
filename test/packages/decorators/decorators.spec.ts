@@ -8,11 +8,11 @@ const ctxWith = (request: object) =>
   ({ switchToHttp: () => ({ getRequest: () => request }) }) as unknown as ExecutionContext;
 
 describe('languageFactory', () => {
-  it('returns the language set by the guard', () => {
+  it('trả ngôn ngữ do guard đặt', () => {
     expect(languageFactory(undefined, ctxWith({ language: 'en' }))).toBe('en');
   });
 
-  it('falls back to the default language when the guard did not run', () => {
+  it('dùng ngôn ngữ mặc định khi guard chưa chạy', () => {
     expect(languageFactory(undefined, ctxWith({}))).toBe('vi');
   });
 });
@@ -20,22 +20,22 @@ describe('languageFactory', () => {
 describe('currentUserFactory', () => {
   const user = { sub: 'u1', email: 'a@b.c', typ: 'access', role: 'ADMIN' };
 
-  it('returns the whole user when no key is given', () => {
+  it('trả toàn bộ user khi không truyền khoá', () => {
     expect(currentUserFactory(undefined, ctxWith({ user }))).toBe(user);
   });
 
-  it('returns one claim when a key is given', () => {
+  it('trả một claim khi có truyền khoá', () => {
     expect(currentUserFactory('role', ctxWith({ user }))).toBe('ADMIN');
   });
 
-  it('returns undefined when there is no authenticated user', () => {
+  it('trả undefined khi chưa có người dùng xác thực', () => {
     expect(currentUserFactory(undefined, ctxWith({}))).toBeUndefined();
     expect(currentUserFactory('sub', ctxWith({}))).toBeUndefined();
   });
 });
 
-describe('metadata decorators', () => {
-  it('@Public sets the IS_PUBLIC metadata', () => {
+describe('các decorator metadata', () => {
+  it('@Public đặt metadata IS_PUBLIC', () => {
     const target = class {
       @Public()
       handler() {}
@@ -43,7 +43,7 @@ describe('metadata decorators', () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, target.prototype.handler)).toBe(true);
   });
 
-  it('@Throttle stores limit and ttl', () => {
+  it('@Throttle lưu limit và ttl', () => {
     const target = class {
       @Throttle(5, 60)
       handler() {}
