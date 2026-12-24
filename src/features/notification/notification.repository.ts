@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { DRIZZLE } from '../../database/database.module';
-import { classes, classStudents, notifications } from '../../database/schema';
+import { classes, classStudents, notifications, users } from '../../database/schema';
 import { escapeLike } from '@packages/helpers';
 import type {
   CreateNotificationDto,
@@ -78,6 +78,22 @@ export class NotificationRepository {
       .from(classStudents)
       .innerJoin(classes, eq(classes.id, classStudents.classId))
       .where(and(eq(classStudents.studentId, studentId), eq(classes.tutorId, tutorId)))
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  /** The subset of `ids` that exist in `users`. */
+  async existingUserIds(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db.select({ id: users.id }).from(users).where(inArray(users.id, ids));
+    return rows.map((r) => r.id);
+  }
+
+  async classExists(classId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: classes.id })
+      .from(classes)
+      .where(eq(classes.id, classId))
       .limit(1);
     return rows.length > 0;
   }

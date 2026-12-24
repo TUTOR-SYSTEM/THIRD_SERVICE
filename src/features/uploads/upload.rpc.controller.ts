@@ -116,16 +116,19 @@ export class UploadRpcController {
   }
 
   /**
-   * ADMIN only over RPC. The gateway forwards the
-   * caller's `role`; a missing or non-ADMIN role is rejected (fail closed). Replies `{ ok, key }`
-   * so the caller never sees an empty reply after a successful delete.
+   * ADMIN may delete any object. STUDENT may delete only their own upload, and a submitted file
+   * only while the exercise is in GRADING (`deleteOwned`). Every other role is rejected (fail
+   * closed). Replies `{ ok, key }` so the caller never sees an empty reply.
    */
   @MessagePattern('upload.delete')
-  async del(@Payload() payload: { key: string; role?: string }) {
-    if (payload?.role !== 'ADMIN') {
+  async del(@Payload() payload: { key: string; userId?: string; role?: string }) {
+    if (payload?.role === 'ADMIN') {
+      await this.uploadService.delete(payload.key);
+    } else if (payload?.role === 'STUDENT') {
+      await this.uploadService.deleteOwned(payload.key, this.requireActor(payload));
+    } else {
       throw new ForbiddenException(ERROR_MESSAGES.ADMIN_ROLE_REQUIRED);
     }
-    await this.uploadService.delete(payload.key);
     return { ok: true, key: payload.key };
   }
 
