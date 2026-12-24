@@ -13,7 +13,7 @@ const runWith = (acceptLanguage?: string) => {
 };
 
 describe('LanguageGuard', () => {
-  it('always allows the request and defaults to vi without a header', () => {
+  it('luôn cho request đi qua và mặc định vi khi không có header', () => {
     expect(runWith()).toEqual({ allowed: true, language: 'vi' });
   });
 
@@ -24,21 +24,21 @@ describe('LanguageGuard', () => {
     ['fr-FR, en-GB;q=0.8', 'en'],
     ['en;q=0.3,vi;q=0.9', 'vi'],
     ['EN-us', 'en'],
-  ])('resolves %j to %s', (header, expected) => {
+  ])('phân giải %j thành %s', (header, expected) => {
     expect(runWith(header).language).toBe(expected);
   });
 
-  it('falls back to vi when no supported language is listed', () => {
+  it('dùng vi khi không có ngôn ngữ nào được hỗ trợ', () => {
     expect(runWith('fr-FR,de;q=0.8').language).toBe('vi');
   });
 
-  it('treats a malformed q value as weight 0 (ranked last)', () => {
+  it('coi giá trị q sai định dạng là trọng số 0 (xếp cuối)', () => {
     expect(runWith('en;q=abc,vi;q=0.1').language).toBe('vi');
   });
 
   // BUG (expected to fail): RFC 7231 says `q=0` means "not acceptable", yet the guard
   // still picks `en` when it is the only supported tag, because weight is only used for sorting.
-  it.failing('does not pick a language the client marked as q=0 (not acceptable)', () => {
+  it.failing('không chọn ngôn ngữ client đánh dấu q=0 (không chấp nhận)', () => {
     expect(runWith('en;q=0, fr;q=0.5').language).toBe('vi');
   });
 });

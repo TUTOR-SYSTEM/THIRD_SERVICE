@@ -5,8 +5,8 @@ import { RedisService } from 'src/features/redis/redis.service';
 
 const VALID_TOKEN = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 
-describe('EmailRpcController per-recipient rate limit (report F-07)', () => {
-  it('refuses the 6th reset-code mail to one address within an hour', async () => {
+describe('Giới hạn tần suất theo người nhận của EmailRpcController (báo cáo F-07)', () => {
+  it('từ chối email mã đặt lại thứ 6 tới cùng một địa chỉ trong một giờ', async () => {
     const emailService = { sendPasswordResetOtpMail: jest.fn().mockResolvedValue({ id: 'm' }) };
     const redis = { incrWithWindow: jest.fn() };
     const rpc = new EmailRpcController(
@@ -25,7 +25,7 @@ describe('EmailRpcController per-recipient rate limit (report F-07)', () => {
     expect(emailService.sendPasswordResetOtpMail).toHaveBeenCalledTimes(1);
   });
 
-  it('counts by a digest of the lower-cased address, not the address itself', async () => {
+  it('đếm theo mã băm của địa chỉ viết thường, không dùng chính địa chỉ', async () => {
     const redis = { incrWithWindow: jest.fn().mockResolvedValue(1) };
     const rpc = new EmailRpcController(
       { sendVerifyEmail: jest.fn().mockResolvedValue({}) } as unknown as EmailService,
@@ -38,7 +38,7 @@ describe('EmailRpcController per-recipient rate limit (report F-07)', () => {
     expect(windowSeconds).toBe(3600);
   });
 
-  it('sends the mail and then refuses the 6th, through the real RedisService allowlist (report F-21)', async () => {
+  it('gửi thư rồi từ chối lần thứ 6, qua allowlist thật của RedisService (báo cáo F-21)', async () => {
     // Regression for F-21: the mock-based tests above never reach the INCR allowlist. Here the
     // real RedisService runs and only its Redis client is faked, with a per-key counter.
     const counts = new Map<string, number>();
@@ -63,7 +63,7 @@ describe('EmailRpcController per-recipient rate limit (report F-07)', () => {
     expect(client.eval).toHaveBeenCalledTimes(6);
   });
 
-  it('without Redis (unit wiring) no limit is applied', async () => {
+  it('không có Redis (khi nối dây trong unit test) thì không áp giới hạn', async () => {
     const emailService = { sendVerifyEmail: jest.fn().mockResolvedValue({ id: 'v' }) };
     const rpc = new EmailRpcController(emailService as unknown as EmailService);
     await expect(

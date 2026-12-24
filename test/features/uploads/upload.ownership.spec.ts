@@ -19,7 +19,7 @@ const tutor = { userId: 'tutor-1', role: 'TUTOR' };
 const admin = { userId: 'admin-1', role: 'ADMIN' };
 const student = { userId: 'stu-1', role: 'STUDENT' };
 
-describe('UploadService ownership, presign and quota', () => {
+describe('Quyền sở hữu, presign và hạn mức của UploadService', () => {
   let s3: { send: jest.Mock };
   let redis: { incrByWithWindow: jest.Mock };
 
@@ -36,8 +36,8 @@ describe('UploadService ownership, presign and quota', () => {
       withRedis ? (redis as unknown as RedisService) : undefined,
     );
 
-  describe('upload owner metadata', () => {
-    it('stores the uploader id as object metadata', async () => {
+  describe('metadata chủ sở hữu khi tải lên', () => {
+    it('lưu id người tải lên vào metadata của đối tượng', async () => {
       s3.send.mockResolvedValue({});
       await service().upload(
         {
@@ -55,7 +55,7 @@ describe('UploadService ownership, presign and quota', () => {
   });
 
   describe('assertDownloadable', () => {
-    it('lets the owner through and returns the stored content type', async () => {
+    it('cho chủ sở hữu đi qua và trả content type đã lưu', async () => {
       s3.send.mockResolvedValue({
         ContentType: 'application/pdf',
         ContentLength: 3,
@@ -68,33 +68,33 @@ describe('UploadService ownership, presign and quota', () => {
       expect(s3.send.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand);
     });
 
-    it('lets ADMIN read any object', async () => {
+    it('cho ADMIN đọc mọi đối tượng', async () => {
       s3.send.mockResolvedValue({ Metadata: { 'owner-id': 'tutor-1' } });
       await expect(service().assertDownloadable(KEY, admin)).resolves.toBeDefined();
     });
 
-    it('refuses a non-owner', async () => {
+    it('từ chối người không sở hữu', async () => {
       s3.send.mockResolvedValue({ Metadata: { 'owner-id': 'tutor-1' } });
       await expect(service().assertDownloadable(KEY, student)).rejects.toBeInstanceOf(
         ForbiddenException,
       );
     });
 
-    it('refuses a non-admin for legacy objects without owner metadata (fail closed)', async () => {
+    it('từ chối người không phải admin với đối tượng cũ không có chủ sở hữu (fail closed)', async () => {
       s3.send.mockResolvedValue({ Metadata: {} });
       await expect(service().assertDownloadable(KEY, tutor)).rejects.toBeInstanceOf(
         ForbiddenException,
       );
     });
 
-    it('maps a missing object to 404', async () => {
+    it('đổi đối tượng không tồn tại thành 404', async () => {
       s3.send.mockRejectedValue(Object.assign(new Error('nf'), { name: 'NotFound' }));
       await expect(service().assertDownloadable(KEY, admin)).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });
 
-    it('rejects a key outside uploads/ before calling R2', async () => {
+    it('từ chối khoá ngoài uploads/ trước khi gọi R2', async () => {
       await expect(service().assertDownloadable('../etc/passwd', admin)).rejects.toThrow(
         'Invalid file key',
       );
@@ -103,7 +103,7 @@ describe('UploadService ownership, presign and quota', () => {
   });
 
   describe('presignDownload', () => {
-    it('returns a presigned URL only after the ownership check passes', async () => {
+    it('chỉ trả URL đã ký sau khi qua kiểm tra quyền sở hữu', async () => {
       s3.send.mockResolvedValue({
         ContentType: 'application/pdf',
         Metadata: { 'owner-id': 'tutor-1' },
@@ -122,7 +122,7 @@ describe('UploadService ownership, presign and quota', () => {
       });
     });
 
-    it('never signs a URL for a non-owner', async () => {
+    it('không bao giờ ký URL cho người không sở hữu', async () => {
       s3.send.mockResolvedValue({ Metadata: { 'owner-id': 'tutor-1' } });
 
       await expect(service().presignDownload(KEY, student)).rejects.toBeInstanceOf(
@@ -133,17 +133,17 @@ describe('UploadService ownership, presign and quota', () => {
   });
 
   describe('assertUploaderRole', () => {
-    it.each(['ADMIN', 'TUTOR', 'STUDENT'])('allows %s', (role) => {
+    it.each(['ADMIN', 'TUTOR', 'STUDENT'])('cho phép %s', (role) => {
       expect(() => service().assertUploaderRole(role)).not.toThrow();
     });
 
-    it.each(['PARENT', '', undefined])('refuses %p', (role) => {
+    it.each(['PARENT', '', undefined])('từ chối %p', (role) => {
       expect(() => service().assertUploaderRole(role as string)).toThrow(ForbiddenException);
     });
   });
 
   describe('consumeUploadQuota', () => {
-    it('counts files in a per-minute window and sets the expiry on the first write', async () => {
+    it('đếm tệp trong cửa sổ một phút và đặt hạn ở lần ghi đầu', async () => {
       redis.incrByWithWindow.mockResolvedValue(3);
 
       await service().consumeUploadQuota('tutor-1', 3);
@@ -152,7 +152,7 @@ describe('UploadService ownership, presign and quota', () => {
       expect(redis.incrByWithWindow).toHaveBeenCalledWith(expect.any(String), 3, 120);
     });
 
-    it('throws 429 once the user exceeds the per-minute quota', async () => {
+    it('ném 429 khi người dùng vượt hạn mức mỗi phút', async () => {
       redis.incrByWithWindow.mockResolvedValue(31);
 
       await expect(service().consumeUploadQuota('tutor-1', 1)).rejects.toMatchObject({
@@ -163,12 +163,12 @@ describe('UploadService ownership, presign and quota', () => {
       );
     });
 
-    it('fails open when Redis errors', async () => {
+    it('cho qua (fail open) khi Redis lỗi', async () => {
       redis.incrByWithWindow.mockRejectedValue(new Error('down'));
       await expect(service().consumeUploadQuota('tutor-1', 1)).resolves.toBeUndefined();
     });
 
-    it('is a no-op when Redis is not wired', async () => {
+    it('không làm gì khi chưa nối Redis', async () => {
       await expect(service(false).consumeUploadQuota('tutor-1', 1)).resolves.toBeUndefined();
       expect(redis.incrByWithWindow).not.toHaveBeenCalled();
     });
