@@ -7,19 +7,19 @@ import { UploadService } from 'src/features/uploads/upload.service';
 
 jest.mock('uuid', () => ({ v4: () => 'test-uuid' }));
 
-describe('UploadController.download — branches', () => {
+describe('UploadController.download — các nhánh', () => {
   const service = { download: jest.fn(), assertDownloadable: jest.fn().mockResolvedValue({}) };
   const controller = new UploadController(service as unknown as UploadService);
   const response = () => ({ setHeader: jest.fn(), status: jest.fn() }) as never;
   const user = { id: 'u1', role: 'ADMIN' } as never;
 
-  it('rejects a missing key with 400', async () => {
+  it('từ chối khi thiếu khoá với 400', async () => {
     await expect(controller.download(user, '', response())).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
 
-  it('omits Content-Length when the object size is unknown', async () => {
+  it('bỏ Content-Length khi không biết kích thước đối tượng', async () => {
     service.download.mockResolvedValue({
       stream: Readable.from([Buffer.from('x')]),
       contentType: 'text/plain',
@@ -33,22 +33,22 @@ describe('UploadController.download — branches', () => {
     expect(res.setHeader).not.toHaveBeenCalledWith('Content-Length', expect.anything());
   });
 
-  it('maps a missing R2 object to 404', async () => {
+  it('đổi đối tượng R2 không tồn tại thành 404', async () => {
     service.download.mockRejectedValue(Object.assign(new Error('x'), { name: 'NoSuchKey' }));
     await expect(controller.download(user, 'gone.jpg', response())).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
 
-  it('rethrows any other storage error unchanged', async () => {
+  it('ném lại nguyên vẹn mọi lỗi lưu trữ khác', async () => {
     const boom = new Error('network');
     service.download.mockRejectedValue(boom);
     await expect(controller.download(user, 'x.jpg', response())).rejects.toBe(boom);
   });
 });
 
-describe('UploadService.onModuleInit — failure logging', () => {
-  it('logs the bare error name and message when R2 fails without HTTP metadata', async () => {
+describe('UploadService.onModuleInit — ghi log khi lỗi', () => {
+  it('ghi tên và thông điệp lỗi khi R2 lỗi mà không có metadata HTTP', async () => {
     const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const send = jest
       .fn()

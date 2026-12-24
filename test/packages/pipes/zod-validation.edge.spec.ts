@@ -10,8 +10,8 @@ const catchError = (fn: () => unknown) => {
   throw new Error('expected a throw');
 };
 
-describe('ZodValidationPipe — one error per field', () => {
-  it('keeps only the first issue for a field that fails several rules', () => {
+describe('ZodValidationPipe — mỗi trường một lỗi', () => {
+  it('chỉ giữ lỗi đầu tiên của trường vi phạm nhiều quy tắc', () => {
     const pipe = new ZodValidationPipe(z.object({ code: z.string().min(3).email() }));
     const err = catchError(() => pipe.transform({ code: 'x' }));
 

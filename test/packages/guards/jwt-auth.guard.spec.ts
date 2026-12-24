@@ -52,7 +52,7 @@ describe('JwtAuthGuard', () => {
     );
   });
 
-  it('lets @Public() routes through without reading the token', async () => {
+  it('cho route @Public() đi qua mà không đọc token', async () => {
     reflector.getAllAndOverride.mockReturnValue(true);
     const { ctx } = contextWith();
 
@@ -60,12 +60,12 @@ describe('JwtAuthGuard', () => {
     expect(jwt.verify).not.toHaveBeenCalled();
   });
 
-  it('rejects a request without an Authorization header', async () => {
+  it('từ chối request không có header Authorization', async () => {
     await expect(guard.canActivate(contextWith().ctx)).rejects.toThrow(UnauthorizedException);
   });
 
   it.each(['Basic abc', 'Bearer', 'Bearer ', 'token-only'])(
-    'rejects a malformed Authorization header: "%s"',
+    'từ chối header Authorization sai định dạng: "%s"',
     async (authorization) => {
       await expect(guard.canActivate(contextWith({ authorization }).ctx)).rejects.toThrow(
         UnauthorizedException,
@@ -73,7 +73,7 @@ describe('JwtAuthGuard', () => {
     },
   );
 
-  it('rejects a token that fails signature or expiry verification', async () => {
+  it('từ chối token không qua được kiểm tra chữ ký hoặc hạn dùng', async () => {
     jwt.verify.mockImplementation(() => {
       throw new Error('jwt expired');
     });
@@ -83,7 +83,7 @@ describe('JwtAuthGuard', () => {
     );
   });
 
-  it('verifies with JWT_ACCESS_SECRET, falls back to JWT_SECRET, and throws when neither is set', async () => {
+  it('xác minh bằng JWT_ACCESS_SECRET, dự phòng JWT_SECRET, ném lỗi khi thiếu cả hai', async () => {
     await guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx);
     expect(jwt.verify).toHaveBeenLastCalledWith('t', {
       secret: 'access-secret',
@@ -110,7 +110,7 @@ describe('JwtAuthGuard', () => {
     ['a non-object payload', 'string-payload'],
     ['a legacy token without sid', { ...validPayload, sid: undefined }],
     ['a token with an empty sid', { ...validPayload, sid: '' }],
-  ])('rejects %s', async (_label, payload) => {
+  ])('từ chối %s', async (_label, payload) => {
     jwt.verify.mockReturnValue(payload);
 
     await expect(guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx)).rejects.toThrow(
@@ -118,7 +118,7 @@ describe('JwtAuthGuard', () => {
     );
   });
 
-  it('rejects a token whose user no longer exists in the database', async () => {
+  it('từ chối token của người dùng không còn trong cơ sở dữ liệu', async () => {
     userRows = [];
 
     await expect(guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx)).rejects.toThrow(
@@ -126,7 +126,7 @@ describe('JwtAuthGuard', () => {
     );
   });
 
-  it('attaches the decoded user to the request on success', async () => {
+  it('gắn người dùng đã giải mã vào request khi thành công', async () => {
     const { ctx, request } = contextWith({ authorization: 'Bearer t' });
 
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
@@ -139,14 +139,14 @@ describe('JwtAuthGuard', () => {
     });
   });
 
-  it('rejects an unknown role claim instead of downgrading it to STUDENT', async () => {
+  it('từ chối claim role không xác định thay vì hạ xuống STUDENT', async () => {
     jwt.verify.mockReturnValue({ ...validPayload, role: 'SUPERUSER' });
     const { ctx } = contextWith({ authorization: 'Bearer t' });
 
     await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
   });
 
-  it('rejects when the role claim is not a string', async () => {
+  it('từ chối khi claim role không phải chuỗi', async () => {
     jwt.verify.mockReturnValue({ ...validPayload, role: 42 });
 
     await expect(guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx)).rejects.toThrow(
@@ -154,7 +154,7 @@ describe('JwtAuthGuard', () => {
     );
   });
 
-  it('rejects a token whose session is not in Redis (logged out / revoked)', async () => {
+  it('từ chối token có phiên không còn trong Redis (đã đăng xuất hoặc bị thu hồi)', async () => {
     redis.exists.mockResolvedValue(false);
 
     await expect(guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx)).rejects.toThrow(
@@ -163,7 +163,7 @@ describe('JwtAuthGuard', () => {
     expect(redis.exists).toHaveBeenCalledWith(`session:${USER_ID}:sid-1`);
   });
 
-  it('rejects a deactivated user even with a live session', async () => {
+  it('từ chối người dùng bị vô hiệu hoá dù phiên còn sống', async () => {
     userRows = [{ id: USER_ID, isActive: false }];
 
     await expect(guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx)).rejects.toThrow(
@@ -171,7 +171,7 @@ describe('JwtAuthGuard', () => {
     );
   });
 
-  it('fails closed with 503 when the session store errors, after one retry', async () => {
+  it('từ chối với 503 khi kho phiên lỗi, sau một lần thử lại', async () => {
     redis.exists.mockRejectedValue(new Error('ECONNREFUSED'));
 
     await expect(guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx)).rejects.toThrow(
@@ -180,7 +180,7 @@ describe('JwtAuthGuard', () => {
     expect(redis.exists).toHaveBeenCalledTimes(2);
   });
 
-  it('fails open only when SESSION_CHECK_FAIL_OPEN=true', async () => {
+  it('chỉ cho qua (fail open) khi SESSION_CHECK_FAIL_OPEN=true', async () => {
     redis.exists.mockRejectedValue(new Error('ECONNREFUSED'));
     config.get.mockImplementation((key: string) =>
       key === 'SESSION_CHECK_FAIL_OPEN' ? 'true' : 'access-secret',
@@ -191,14 +191,14 @@ describe('JwtAuthGuard', () => {
     );
   });
 
-  it('caches a successful session check for a few seconds', async () => {
+  it('lưu đệm kết quả kiểm tra phiên thành công trong vài giây', async () => {
     await guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx);
     await guard.canActivate(contextWith({ authorization: 'Bearer t' }).ctx);
 
     expect(redis.exists).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects a token whose role no longer matches the user row', async () => {
+  it('từ chối token có role không còn khớp với bản ghi người dùng', async () => {
     userRows = [{ id: USER_ID, isActive: true, role: 'STUDENT' }];
     const { ctx } = contextWith({ authorization: 'Bearer t' });
     await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);

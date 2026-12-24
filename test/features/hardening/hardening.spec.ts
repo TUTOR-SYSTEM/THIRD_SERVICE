@@ -6,13 +6,13 @@ import { UploadService } from 'src/features/uploads/upload.service';
 // uuid@14 is ESM-only and jest's CJS transform can't load it.
 jest.mock('uuid', () => ({ v4: () => 'test-uuid' }));
 
-describe('security hardening (review round)', () => {
-  describe('redis RPC with an empty payload', () => {
+describe('gia cố bảo mật (vòng review)', () => {
+  describe('redis RPC với payload rỗng', () => {
     const redis = { get: jest.fn(), exists: jest.fn(), set: jest.fn() };
     const controller = new RedisRpcController(redis as never);
     beforeEach(() => jest.clearAllMocks());
 
-    it('answers 400 (not a TypeError 500) for get/exists/set with no payload', async () => {
+    it('trả 400 (không phải 500 do TypeError) cho get/exists/set không có payload', async () => {
       // The real RedisService validates the key; the RPC layer must not crash before that.
       redis.get.mockRejectedValue(new BadRequestException('key is required'));
       redis.exists.mockRejectedValue(new BadRequestException('key is required'));
@@ -26,7 +26,7 @@ describe('security hardening (review round)', () => {
       expect(redis.get).toHaveBeenCalledWith(undefined);
     });
 
-    it('requires a TTL for an OTP key (reset-password-otp has no colon)', async () => {
+    it('bắt buộc TTL cho khoá OTP (reset-password-otp không có dấu hai chấm)', async () => {
       await expect(
         controller.set({ key: 'reset-password-otp:abc', value: '1' } as never),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -34,8 +34,8 @@ describe('security hardening (review round)', () => {
     });
   });
 
-  describe('upload RPC base64 size guard', () => {
-    it('rejects an oversized base64 string before decoding it', async () => {
+  describe('chặn kích thước base64 của upload RPC', () => {
+    it('từ chối chuỗi base64 quá lớn trước khi giải mã', async () => {
       const uploadService = {
         assertUploaderRole: jest.fn(),
         consumeUploadQuota: jest.fn(),

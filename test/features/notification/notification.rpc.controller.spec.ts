@@ -22,7 +22,7 @@ describe('NotificationRpcController', () => {
     ['notification.getById', 'getById'],
     ['notification.markAsRead', 'markAsRead'],
     ['notification.delete', 'del'],
-  ])('exposes %s on %s', (pattern, method) => {
+  ])('mở %s trên %s', (pattern, method) => {
     expect(
       Reflect.getMetadata(
         PATTERN_METADATA,
@@ -31,7 +31,7 @@ describe('NotificationRpcController', () => {
     ).toEqual([pattern]);
   });
 
-  it('create forwards the DTO including senderId to the validated service path', async () => {
+  it('create chuyển DTO kèm senderId vào luồng service có kiểm tra', async () => {
     const dto = {
       type: 'SYSTEM',
       title: 't',
@@ -48,7 +48,7 @@ describe('NotificationRpcController', () => {
     );
   });
 
-  it('getAll unpacks userId and query from the payload', async () => {
+  it('getAll tách userId và query từ payload', async () => {
     service.findAll.mockResolvedValue({ data: [] });
 
     await controller.getAll({ userId: 'u', query: { page: 1, limit: 10 } as never });
@@ -59,7 +59,7 @@ describe('NotificationRpcController', () => {
     );
   });
 
-  it('markAllAsRead, getById, markAsRead and del unpack their single field', async () => {
+  it('markAllAsRead, getById, markAsRead và del tách trường duy nhất của mình', async () => {
     service.markAllAsRead.mockResolvedValue({});
     service.findById.mockResolvedValue({ id: 'n' });
     service.markAsRead.mockResolvedValue({ id: 'n' });
@@ -76,7 +76,7 @@ describe('NotificationRpcController', () => {
     expect(service.delete).toHaveBeenCalledWith('n', { userId: 'u', role: 'STUDENT' });
   });
 
-  it('propagates NotFound from the service so the RPC filter can translate it', async () => {
+  it('truyền tiếp NotFound từ service để bộ lọc RPC chuyển đổi', async () => {
     const { NotFoundException } = await import('@nestjs/common');
     service.findById.mockRejectedValue(new NotFoundException('NOTIFICATION_NOT_FOUND'));
 
@@ -85,7 +85,7 @@ describe('NotificationRpcController', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('getAll accepts a boolean isRead from the gateway', async () => {
+  it('getAll chấp nhận isRead kiểu boolean từ gateway', async () => {
     service.findAll.mockResolvedValue({});
     await controller.getAll({ userId: 'u', query: { isRead: true } } as never);
     expect(service.findAll.mock.calls.at(-1)?.[1]).toMatchObject({
