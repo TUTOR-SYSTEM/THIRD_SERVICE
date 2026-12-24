@@ -13,9 +13,9 @@ class ProbeController {
   }
 }
 
-describe('RpcSignatureInterceptor with a real ServerRMQ', () => {
+describe('RpcSignatureInterceptor với ServerRMQ thật', () => {
   it.each(['redis.get', '"redis.get"', ' "redis.get" ', '"redis\\u002eget"'])(
-    'does not run the handler for an unsigned %j on a sensitive key',
+    'không chạy handler khi %j chưa ký trên khoá nhạy cảm',
     async (pattern) => {
       read.mockClear();
       const moduleRef = await Test.createTestingModule({

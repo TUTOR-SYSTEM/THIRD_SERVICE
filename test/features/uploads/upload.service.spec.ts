@@ -59,8 +59,8 @@ describe('UploadService', () => {
     CLOUDFLARE_R2_PUBLIC_URL: PUBLIC_URL,
   });
 
-  describe('onModuleInit (R2 healthcheck)', () => {
-    it('writes then deletes a probe object when R2 is reachable', async () => {
+  describe('onModuleInit (kiểm tra sức khoẻ R2)', () => {
+    it('ghi rồi xoá một đối tượng thăm dò khi R2 truy cập được', async () => {
       const { s3, send } = makeS3();
       await new UploadService(s3, config).onModuleInit();
 
@@ -73,13 +73,13 @@ describe('UploadService', () => {
       expect(del.input.Key).toBe(put.input.Key);
     });
 
-    it('logs and does not throw when R2 is not configured (null client)', async () => {
+    it('ghi log và không ném lỗi khi chưa cấu hình R2 (client null)', async () => {
       const warn = jest.spyOn(Logger.prototype, 'warn');
       await expect(new UploadService(null, config).onModuleInit()).resolves.toBeUndefined();
       expect(String(warn.mock.calls[0][0])).toContain('not configured');
     });
 
-    it('logs the real error name, message and status on HTTP 403 with a hint, and does not throw', async () => {
+    it('ghi đúng tên, thông điệp, mã lỗi kèm gợi ý khi HTTP 403, không ném lỗi', async () => {
       const { s3, send } = makeS3();
       send.mockRejectedValue(
         Object.assign(new Error('denied'), {
@@ -97,7 +97,7 @@ describe('UploadService', () => {
       expect(line).toContain('same account');
     });
 
-    it('logs the error name and status for other failures without throwing', async () => {
+    it('ghi tên và mã lỗi cho các lỗi khác mà không ném lỗi', async () => {
       const { s3, send } = makeS3();
       send.mockRejectedValue(
         Object.assign(new Error('timeout'), {
@@ -114,7 +114,7 @@ describe('UploadService', () => {
   });
 
   describe('upload', () => {
-    it('re-encodes images to JPEG, bounds them to 1920px, and stores them as image/jpeg', async () => {
+    it('mã hoá lại ảnh sang JPEG, giới hạn 1920px và lưu dạng image/jpeg', async () => {
       const { s3, send } = makeS3();
       const service = new UploadService(s3, config);
       const original = await pngBuffer(3000, 1000);
@@ -138,7 +138,7 @@ describe('UploadService', () => {
       });
     });
 
-    it('does not enlarge images smaller than the bound', async () => {
+    it('không phóng to ảnh nhỏ hơn giới hạn', async () => {
       const { s3, send } = makeS3();
       const small = await pngBuffer(200, 100);
 
@@ -151,7 +151,7 @@ describe('UploadService', () => {
       expect(meta.height).toBe(100);
     });
 
-    it('stores non-image files byte-for-byte with their original extension and mimetype', async () => {
+    it('lưu tệp không phải ảnh đúng từng byte, giữ phần mở rộng và mimetype gốc', async () => {
       const { s3, send } = makeS3();
       const buffer = Buffer.from('%PDF-1.4 hello');
 
@@ -167,7 +167,7 @@ describe('UploadService', () => {
       expect(result.size).toBe(buffer.length);
     });
 
-    it('rejects a file with no extension (not in whitelist) with 400', async () => {
+    it('từ chối tệp không có phần mở rộng (ngoài whitelist) với 400', async () => {
       const { s3, send } = makeS3();
 
       await expect(
@@ -178,13 +178,13 @@ describe('UploadService', () => {
       expect(send).not.toHaveBeenCalled();
     });
 
-    it('rejects with 503 when no S3 client is configured', async () => {
+    it('từ chối với 503 khi chưa cấu hình S3 client', async () => {
       await expect(new UploadService(null, config).upload(file({}))).rejects.toBeInstanceOf(
         ServiceUnavailableException,
       );
     });
 
-    it('propagates S3 write failures to the caller', async () => {
+    it('truyền tiếp lỗi ghi S3 cho bên gọi', async () => {
       const { s3, send } = makeS3();
       send.mockRejectedValue(new Error('SlowDown'));
 
@@ -193,7 +193,7 @@ describe('UploadService', () => {
   });
 
   describe('uploadMultiple', () => {
-    it('uploads every file and returns one result per file in order', async () => {
+    it('tải mọi tệp và trả mỗi tệp một kết quả theo đúng thứ tự', async () => {
       const { s3, send } = makeS3();
       const service = new UploadService(s3, config);
 
@@ -207,7 +207,7 @@ describe('UploadService', () => {
       expect(send).toHaveBeenCalledTimes(2);
     });
 
-    it('rejects as a whole if any single upload fails', async () => {
+    it('từ chối cả lô nếu có một tệp lỗi', async () => {
       const { s3, send } = makeS3();
       send.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('partial failure'));
 
@@ -218,7 +218,7 @@ describe('UploadService', () => {
   });
 
   describe('getPublicUrl', () => {
-    it('joins the configured public base and the object key', () => {
+    it('ghép URL công khai đã cấu hình với khoá đối tượng', () => {
       expect(new UploadService(null, config).getPublicUrl('uploads/x.jpg')).toBe(
         `${PUBLIC_URL}/uploads/x.jpg`,
       );
@@ -226,7 +226,7 @@ describe('UploadService', () => {
   });
 
   describe('download', () => {
-    it('returns the object stream with its content type and length', async () => {
+    it('trả stream đối tượng kèm content type và độ dài', async () => {
       const { s3, send } = makeS3();
       const body = { pipe: jest.fn() };
       send.mockResolvedValue({ Body: body, ContentType: 'image/jpeg', ContentLength: 42 });
@@ -238,7 +238,7 @@ describe('UploadService', () => {
       expect(result).toEqual({ stream: body, contentType: 'image/jpeg', contentLength: 42 });
     });
 
-    it('defaults the content type to application/octet-stream when R2 omits it', async () => {
+    it('mặc định content type là application/octet-stream khi R2 không trả về', async () => {
       const { s3, send } = makeS3();
       send.mockResolvedValue({ Body: {} });
 
@@ -248,7 +248,7 @@ describe('UploadService', () => {
       expect(result.contentLength).toBeUndefined();
     });
 
-    it('propagates NoSuchKey so the HTTP layer can map it to 404', async () => {
+    it('truyền tiếp NoSuchKey để tầng HTTP đổi thành 404', async () => {
       const { s3, send } = makeS3();
       send.mockRejectedValue(Object.assign(new Error('missing'), { name: 'NoSuchKey' }));
 
@@ -257,7 +257,7 @@ describe('UploadService', () => {
       });
     });
 
-    it('rejects when no S3 client is configured', async () => {
+    it('từ chối khi chưa cấu hình S3 client', async () => {
       await expect(new UploadService(null, config).download('uploads/k')).rejects.toBeInstanceOf(
         ServiceUnavailableException,
       );
@@ -265,7 +265,7 @@ describe('UploadService', () => {
   });
 
   describe('delete', () => {
-    it('checks the object exists (HeadObject) then issues a DeleteObject for the given key', async () => {
+    it('kiểm tra đối tượng tồn tại (HeadObject) rồi gửi DeleteObject đúng khoá', async () => {
       const { s3, send } = makeS3();
 
       await new UploadService(s3, config).delete('uploads/x.jpg');
@@ -275,7 +275,7 @@ describe('UploadService', () => {
       expect(send.mock.calls[1][0].input).toEqual({ Bucket: 'tutor-bucket', Key: 'uploads/x.jpg' });
     });
 
-    it('throws NotFound (404) and does not delete when the key does not exist', async () => {
+    it('ném NotFound (404) và không xoá khi khoá không tồn tại', async () => {
       const { s3, send } = makeS3();
       send.mockRejectedValueOnce(
         Object.assign(new Error('nope'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } }),
@@ -288,14 +288,14 @@ describe('UploadService', () => {
       expect(send.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand);
     });
 
-    it('rejects when no S3 client is configured', async () => {
+    it('từ chối khi chưa cấu hình S3 client', async () => {
       await expect(new UploadService(null, config).delete('uploads/k')).rejects.toBeInstanceOf(
         ServiceUnavailableException,
       );
     });
   });
 
-  it('defaults the bucket to "tutor" when CLOUDFLARE_R2_BUCKET is unset', async () => {
+  it('mặc định bucket là "tutor" khi chưa đặt CLOUDFLARE_R2_BUCKET', async () => {
     const { s3, send } = makeS3();
 
     await new UploadService(s3, makeConfig({})).delete('uploads/k');

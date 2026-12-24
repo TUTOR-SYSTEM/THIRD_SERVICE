@@ -28,7 +28,7 @@ describe('HttpExceptionFilter', () => {
     process.env.NODE_ENV = originalEnv;
   });
 
-  it('writes the standard error envelope with the exception status', () => {
+  it('ghi khung lỗi chuẩn với mã trạng thái của exception', () => {
     const { host, response } = makeHost();
     new HttpExceptionFilter().catch(new ForbiddenException('nope'), host);
 
@@ -43,42 +43,42 @@ describe('HttpExceptionFilter', () => {
     );
   });
 
-  it('uses a string response body as the message', () => {
+  it('dùng body phản hồi dạng chuỗi làm thông điệp', () => {
     expect(run(new HttpException('plain text', 400)).message).toBe('plain text');
   });
 
-  it('uses the object message for a single error', () => {
+  it('dùng message trong object khi chỉ có một lỗi', () => {
     expect(run(new BadRequestException('Name is required')).message).toBe('Name is required');
   });
 
-  it('joins an array of validation messages into one string', () => {
+  it('nối mảng thông điệp kiểm tra dữ liệu thành một chuỗi', () => {
     const body = run(new BadRequestException(['a is required', 'b must be a number']));
 
     expect(body.message).toBe('a is required, b must be a number');
   });
 
-  it('falls back to the exception message when the body has no message', () => {
+  it('dùng thông điệp của exception khi body không có message', () => {
     const exception = new HttpException({ code: 'X' }, 400);
     exception.message = 'fallback text';
 
     expect(run(exception).message).toBe('fallback text');
   });
 
-  it('passes through field-level errors, keeping their structure', () => {
+  it('chuyển tiếp lỗi theo từng trường, giữ nguyên cấu trúc', () => {
     const errors = [{ path: ['name'], message: 'Required' }];
     const body = run(new BadRequestException({ message: 'Validation failed', errors }));
 
     expect(body.errors).toEqual([{ path: ['name'], message: 'Required' }]);
   });
 
-  it('keeps error items without a message field untouched', () => {
+  it('giữ nguyên các mục lỗi không có trường message', () => {
     const errors = [{ path: ['x'] }, 'raw'];
     const body = run(new BadRequestException({ message: 'bad', errors }));
 
     expect(body.errors).toEqual([{ path: ['x'] }, 'raw']);
   });
 
-  it('includes the stack trace for 5xx outside production only', () => {
+  it('chỉ kèm stack trace với lỗi 5xx ngoài production', () => {
     process.env.NODE_ENV = 'development';
     expect(run(new InternalServerErrorException('boom')).trace).toEqual(expect.any(String));
 
@@ -86,23 +86,23 @@ describe('HttpExceptionFilter', () => {
     expect(run(new InternalServerErrorException('boom')).trace).toBeUndefined();
   });
 
-  it('never includes a stack trace for 4xx', () => {
+  it('không bao giờ kèm stack trace với lỗi 4xx', () => {
     process.env.NODE_ENV = 'development';
 
     expect(run(new BadRequestException('bad')).trace).toBeUndefined();
   });
 
-  it('echoes the serviceName carried by a relayed downstream error', () => {
+  it('trả lại serviceName đi kèm lỗi được chuyển tiếp', () => {
     const exception = new HttpException({ message: 'downstream', serviceName: 'user' }, 404);
 
     expect(run(exception).serviceName).toBe('user');
   });
 
-  it('omits serviceName when none was carried', () => {
+  it('bỏ serviceName khi lỗi không mang theo', () => {
     expect(run(new BadRequestException('bad')).serviceName).toBeUndefined();
   });
 
-  it('adds the correlation id from the active request context', () => {
+  it('thêm correlation id từ request context hiện tại', () => {
     const body = runWithRequestContext(
       { correlationId: 'corr-1', traceId: 't', serviceName: 'third-service' },
       () => {
@@ -114,7 +114,7 @@ describe('HttpExceptionFilter', () => {
     expect(body.correlationId).toBe('corr-1');
   });
 
-  it('defaults the language to vi when the request has none', () => {
+  it('mặc định ngôn ngữ vi khi request không có', () => {
     // Plain-text messages pass through translation unchanged, so this only checks it does not throw.
     expect(run(new BadRequestException('bad'), { url: '/x' }).message).toBe('bad');
   });

@@ -20,21 +20,21 @@ const catchError = (fn: () => unknown) => {
 describe('ZodValidationPipe', () => {
   const pipe = new ZodValidationPipe(schema);
 
-  it('returns the parsed data for a valid object', () => {
+  it('trả dữ liệu đã phân tích cho object hợp lệ', () => {
     expect(pipe.transform({ name: 'A', age: 3 })).toEqual({ name: 'A', age: 3 });
   });
 
-  it('parses a JSON string payload (multipart form fields) before validating', () => {
+  it('phân tích payload chuỗi JSON (trường form multipart) trước khi kiểm tra', () => {
     expect(pipe.transform(JSON.stringify({ name: 'A', age: 3 }))).toEqual({ name: 'A', age: 3 });
   });
 
-  it('keeps a non-JSON string as-is, so validation rejects it', () => {
+  it('giữ nguyên chuỗi không phải JSON để bước kiểm tra từ chối', () => {
     const err = catchError(() => pipe.transform('not json'));
     expect(err).toBeInstanceOf(UnprocessableEntityException);
     expect(err.getResponse()).toMatchObject({ statusCode: 422, errors: [{ field: '' }] });
   });
 
-  it('reports only the first issue per field, with dotted paths for nested fields', () => {
+  it('chỉ báo lỗi đầu tiên mỗi trường, dùng đường dẫn có dấu chấm cho trường lồng nhau', () => {
     const err = catchError(() => pipe.transform({ name: '', nested: { code: 1 } }));
     const { errors } = err.getResponse() as { errors: { field: string; code: string }[] };
     expect(errors.map((e) => e.field)).toEqual(['name', 'age', 'nested.code']);
@@ -43,7 +43,7 @@ describe('ZodValidationPipe', () => {
 
   // BUG (expected to fail): any JSON-looking body string is parsed, so a body that is
   // legitimately a plain string such as "123" is coerced to a number before validation.
-  it.failing('does not coerce a plain-string body that looks like JSON', () => {
+  it.failing('không ép kiểu body chuỗi thuần trông giống JSON', () => {
     expect(new ZodValidationPipe(z.string()).transform('123')).toBe('123');
   });
 });

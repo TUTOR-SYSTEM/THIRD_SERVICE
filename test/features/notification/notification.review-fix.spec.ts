@@ -45,9 +45,9 @@ function build(rows: unknown[]) {
 }
 const params = (wheres: unknown[]) => render(wheres[0]).params as unknown[];
 
-describe('F-12 notification ownership (RPC -> service -> repo)', () => {
+describe('F-12 quyền sở hữu thông báo (RPC -> service -> repo)', () => {
   it.each(['getById', 'markAsRead', 'del'] as const)(
-    '%s as non-owner scopes the query by userId and returns 404 when nothing matches',
+    '%s bởi người không sở hữu: truy vấn giới hạn theo userId và trả 404 khi không khớp',
     async (method) => {
       const { rpc, wheres } = build([]);
       await expect(
@@ -59,13 +59,13 @@ describe('F-12 notification ownership (RPC -> service -> repo)', () => {
     },
   );
 
-  it('getById is recipient-only (me appears once)', async () => {
+  it('getById chỉ dành cho người nhận (me xuất hiện một lần)', async () => {
     const { rpc, wheres } = build([{ id: ID }]);
     await rpc.getById({ id: ID, userId: ME, role: 'STUDENT' } as any);
     expect(params(wheres).filter((p) => p === ME)).toHaveLength(1);
   });
 
-  it('markAsRead/delete are recipient-only (me appears once)', async () => {
+  it('markAsRead/delete chỉ dành cho người nhận (me xuất hiện một lần)', async () => {
     const a = build([{ id: ID }]);
     await (a.rpc as any).markAsRead({ id: ID, userId: ME, role: 'STUDENT' });
     expect(params(a.wheres).filter((p) => p === ME)).toHaveLength(1);
@@ -74,14 +74,14 @@ describe('F-12 notification ownership (RPC -> service -> repo)', () => {
     expect(params(b.wheres).filter((p) => p === ME)).toHaveLength(1);
   });
 
-  it('getById as ADMIN is still recipient-scoped', async () => {
+  it('getById bởi ADMIN vẫn giới hạn theo người nhận', async () => {
     const { rpc, wheres } = build([{ id: ID }]);
     await (rpc as any).getById({ id: ID, userId: ME, role: 'ADMIN' });
     expect(params(wheres)).toContain(ME);
   });
 
   it.each(['markAsRead', 'del'] as const)(
-    '%s as ADMIN is still recipient-scoped',
+    '%s bởi ADMIN vẫn giới hạn theo người nhận',
     async (method) => {
       const { rpc, wheres } = build([{ id: ID }]);
       await (rpc as any)[method]({ id: ID, userId: ME, role: 'ADMIN' });
@@ -90,7 +90,7 @@ describe('F-12 notification ownership (RPC -> service -> repo)', () => {
   );
 });
 
-describe('F-13 create permission by role', () => {
+describe('F-13 quyền tạo theo vai trò', () => {
   const base = { title: 't', content: 'c', senderId: ME, userId: ID };
   const create = (type: string, role: string) => {
     const repo = {
@@ -110,13 +110,13 @@ describe('F-13 create permission by role', () => {
     ['SYSTEM', 'STUDENT'],
     // STUDENT may create a TUTOR-typed notification only to its own tutor (see notification.service.spec)
     ['STUDENT', 'PARENT'],
-  ])('type %s by %s -> 403 and nothing is stored', async (type, role) => {
+  ])('loại %s bởi %s -> 403 và không lưu gì', async (type, role) => {
     const { repo, run } = create(type, role);
     await expect(run()).rejects.toMatchObject({ status: 403 });
     expect(repo.create).not.toHaveBeenCalled();
   });
 
-  it('ADMIN may create SYSTEM and TUITION', async () => {
+  it('ADMIN được tạo SYSTEM và TUITION', async () => {
     for (const type of ['SYSTEM', 'TUITION']) {
       const { repo, run } = create(type, 'ADMIN');
       await run();
@@ -124,7 +124,7 @@ describe('F-13 create permission by role', () => {
     }
   });
 
-  it('TUTOR may create TUTOR/STUDENT typed notifications', async () => {
+  it('TUTOR được tạo thông báo loại TUTOR/STUDENT', async () => {
     for (const type of ['TUTOR', 'STUDENT']) {
       const { repo, run } = create(type, 'TUTOR');
       await run();
@@ -133,7 +133,7 @@ describe('F-13 create permission by role', () => {
   });
 });
 
-describe('F-13 redirectUrl validation', () => {
+describe('F-13 kiểm tra redirectUrl', () => {
   beforeAll(() => {
     process.env.NOTIFICATION_REDIRECT_HOSTS = 'example.com';
   });
@@ -144,7 +144,7 @@ describe('F-13 redirectUrl validation', () => {
     createNotificationSchema.safeParse({ type: 'TUTOR', title: 't', content: 'c', redirectUrl })
       .success;
 
-  it.each(['/classes/1', '/a?b=1#c', 'https://example.com/x'])('accepts %s', (u) => {
+  it.each(['/classes/1', '/a?b=1#c', 'https://example.com/x'])('chấp nhận %s', (u) => {
     expect(parse(u)).toBe(true);
   });
   it.each([
@@ -154,26 +154,26 @@ describe('F-13 redirectUrl validation', () => {
     '//evil.com',
     'evil.com',
     'JaVaScRiPt:alert(1)',
-  ])('rejects %s', (u) => {
+  ])('từ chối %s', (u) => {
     expect(parse(u)).toBe(false);
   });
 });
 
-describe('F-23 isRead query parsing', () => {
+describe('F-23 phân tích tham số isRead', () => {
   it.each([
     ['false', false],
     ['true', true],
   ])('"%s" -> %s', (raw, expected) => {
     expect(getNotificationsQuerySchema.parse({ isRead: raw }).isRead).toBe(expected);
   });
-  it('omitted stays undefined; garbage rejected', () => {
+  it('bỏ trống thì giữ undefined; giá trị rác bị từ chối', () => {
     expect(getNotificationsQuerySchema.parse({}).isRead).toBeUndefined();
     expect(getNotificationsQuerySchema.safeParse({ isRead: 'maybe' }).success).toBe(false);
   });
 });
 
-describe('F-33 search wildcard escaping (notification)', () => {
-  it('escapes \\, % and _', async () => {
+describe('F-33 escape ký tự đại diện khi tìm kiếm (thông báo)', () => {
+  it('escape \\, % và _', async () => {
     const { db, wheres } = fakeDb([]);
     await new NotificationRepository(db as never).findAll(ME, {
       page: 1,
@@ -185,8 +185,8 @@ describe('F-33 search wildcard escaping (notification)', () => {
   });
 });
 
-describe('F-34/F-21 notification RPC payload parsing', () => {
-  it('getAll without page/limit uses defaults instead of NaN', async () => {
+describe('F-34/F-21 phân tích payload RPC thông báo', () => {
+  it('getAll không có page/limit dùng giá trị mặc định thay vì NaN', async () => {
     const service = { findAll: jest.fn().mockResolvedValue({}) };
     const rpc = new NotificationRpcController(service as never);
     await rpc.getAll({ userId: ME, query: {} } as any);
@@ -194,13 +194,13 @@ describe('F-34/F-21 notification RPC payload parsing', () => {
     expect(q.page).toBe(1);
     expect(q.limit).toBe(10);
   });
-  it('getAll with undefined query also defaults', async () => {
+  it('getAll với query undefined cũng dùng mặc định', async () => {
     const service = { findAll: jest.fn().mockResolvedValue({}) };
     const rpc = new NotificationRpcController(service as never);
     await rpc.getAll({ userId: ME } as any);
     expect(service.findAll.mock.calls[0][1]).toMatchObject({ page: 1, limit: 10 });
   });
-  it('create rejects an invalid payload (bad type) before touching the service', async () => {
+  it('create từ chối payload không hợp lệ (sai type) trước khi chạm service', async () => {
     const service = { createNotificationService: jest.fn() };
     const rpc = new NotificationRpcController(service as never);
     await expect(
@@ -212,14 +212,14 @@ describe('F-34/F-21 notification RPC payload parsing', () => {
   });
 });
 
-describe('extra cases (verify)', () => {
-  it('sender cannot getById or markAsRead/delete a notification addressed to someone else', () => {
+describe('các trường hợp bổ sung (kiểm chứng)', () => {
+  it('người gửi không thể getById hay markAsRead/delete thông báo gửi cho người khác', () => {
     const a = build([{ id: ID }]);
     return a.rpc.getById({ id: ID, userId: ME, role: 'TUTOR' } as any).then(() => {
       expect(params(a.wheres).filter((p) => p === ME)).toHaveLength(1);
     });
   });
-  it('role undefined -> 403 on create', async () => {
+  it('role undefined -> 403 khi tạo', async () => {
     const repo = { create: jest.fn() };
     const rpc = new NotificationRpcController(new NotificationService(repo as never));
     await expect(
@@ -228,7 +228,7 @@ describe('extra cases (verify)', () => {
       ),
     ).rejects.toMatchObject({ status: 403 });
   });
-  it('redirectUrl /\\evil.com is rejected', () => {
+  it('redirectUrl /\\evil.com bị từ chối', () => {
     expect(
       createNotificationSchema.safeParse({
         type: 'TUTOR',

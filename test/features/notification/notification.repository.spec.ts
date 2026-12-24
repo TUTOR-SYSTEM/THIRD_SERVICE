@@ -27,7 +27,7 @@ describe('NotificationRepository', () => {
   beforeEach(() => jest.clearAllMocks());
 
   describe('create', () => {
-    it('maps optional fields to undefined (not null) so DB defaults apply', async () => {
+    it('ánh xạ trường tuỳ chọn thành undefined (không phải null) để DB áp giá trị mặc định', async () => {
       const values = chain([{ id: 'n1' }]);
       db.insert.mockReturnValue({ values: values.values });
       values.values.mockReturnValue(values);
@@ -60,7 +60,7 @@ describe('NotificationRepository', () => {
       );
     });
 
-    it('keeps provided optional values', async () => {
+    it('giữ nguyên giá trị tuỳ chọn được cung cấp', async () => {
       const values = chain([{ id: 'n2' }]);
       db.insert.mockReturnValue({ values: values.values });
       values.values.mockReturnValue(values);
@@ -81,7 +81,7 @@ describe('NotificationRepository', () => {
   });
 
   describe('findAll', () => {
-    it('computes offset from page/limit and returns pagination totals', async () => {
+    it('tính offset từ page/limit và trả về tổng phân trang', async () => {
       const countChain = chain([{ total: '25' }]);
       const rowsChain = chain([{ id: 'a', createdAt: new Date('2026-01-02T03:04:05Z') }]);
       db.select.mockReturnValueOnce(countChain).mockReturnValueOnce(rowsChain);
@@ -93,7 +93,7 @@ describe('NotificationRepository', () => {
       expect(result.pagination).toEqual({ total: 25, page: 3, limit: 10, totalPages: 3 });
     });
 
-    it('serializes createdAt to ISO strings and keeps string dates as-is', async () => {
+    it('đổi createdAt thành chuỗi ISO và giữ nguyên ngày dạng chuỗi', async () => {
       const countChain = chain([{ total: 2 }]);
       const rowsChain = chain([
         { id: 'a', createdAt: new Date('2026-01-02T03:04:05.000Z') },
@@ -109,7 +109,7 @@ describe('NotificationRepository', () => {
       ]);
     });
 
-    it('reports zero total pages when there are no rows', async () => {
+    it('báo 0 trang khi không có dòng nào', async () => {
       db.select.mockReturnValueOnce(chain([{ total: 0 }])).mockReturnValueOnce(chain([]));
 
       const result = await repo.findAll('u', { page: 1, limit: 10 } as never);
@@ -122,7 +122,7 @@ describe('NotificationRepository', () => {
   });
 
   describe('findById', () => {
-    it('returns the row or null', async () => {
+    it('trả về dòng tìm được hoặc null', async () => {
       db.select.mockReturnValueOnce(chain([{ id: 'x' }])).mockReturnValueOnce(chain([]));
 
       await expect(repo.findById('x', 'u')).resolves.toEqual({ id: 'x' });
@@ -131,7 +131,7 @@ describe('NotificationRepository', () => {
   });
 
   describe('markAsRead / markAllAsRead / delete', () => {
-    it('markAsRead returns the updated row or null when none matched', async () => {
+    it('markAsRead trả về dòng đã cập nhật, hoặc null khi không khớp', async () => {
       const c = chain([{ id: 'x', isRead: true }]);
       db.update.mockReturnValueOnce({ set: c.set });
       c.set.mockReturnValue(c);
@@ -143,7 +143,7 @@ describe('NotificationRepository', () => {
       await expect(repo.markAsRead('none', 'u')).resolves.toBeNull();
     });
 
-    it('markAllAsRead resolves with { markedAll, count } (matches API_ENDPOINTS.md)', async () => {
+    it('markAllAsRead trả về { markedAll, count } (đúng theo API_ENDPOINTS.md)', async () => {
       const c = chain([{ id: 'a' }, { id: 'b' }]);
       db.update.mockReturnValueOnce({ set: c.set });
       c.set.mockReturnValue(c);
@@ -151,7 +151,7 @@ describe('NotificationRepository', () => {
       await expect(repo.markAllAsRead('u')).resolves.toEqual({ markedAll: true, count: 2 });
     });
 
-    it('delete reports true only when a row came back', async () => {
+    it('delete chỉ trả true khi có dòng được xoá', async () => {
       db.delete.mockReturnValueOnce(chain([{ id: 'x' }])).mockReturnValueOnce(chain([]));
 
       await expect(repo.delete('x', 'u')).resolves.toBe(true);
@@ -160,7 +160,7 @@ describe('NotificationRepository', () => {
   });
 });
 
-describe('NotificationRepository.findAll filter matrix', () => {
+describe('Ma trận bộ lọc của NotificationRepository.findAll', () => {
   const { PgDialect } =
     jest.requireActual<typeof import('drizzle-orm/pg-core')>('drizzle-orm/pg-core');
   const dialect = new PgDialect();
@@ -181,7 +181,7 @@ describe('NotificationRepository.findAll filter matrix', () => {
     };
   };
 
-  it('always scopes to the caller as recipient or sender', async () => {
+  it('luôn giới hạn theo người gọi với vai trò người nhận hoặc người gửi', async () => {
     const { where } = await runFindAll({});
     expect(where.sql).toBe(
       '("notifications"."user_id" = $1 or ("notifications"."sender_id" = $2 and "notifications"."user_id" is null))',
@@ -189,30 +189,30 @@ describe('NotificationRepository.findAll filter matrix', () => {
     expect(where.params).toEqual(['user-1', 'user-1']);
   });
 
-  it('adds a case-insensitive title search only when search is given', async () => {
+  it('chỉ thêm tìm kiếm tiêu đề không phân biệt hoa thường khi có search', async () => {
     const { where } = await runFindAll({ search: 'exam' });
     expect(where.sql).toContain('"notifications"."title" ilike $3');
     expect(where.params).toContain('%exam%');
   });
 
-  it('adds a type filter when type is given', async () => {
+  it('thêm bộ lọc loại khi có type', async () => {
     const { where } = await runFindAll({ type: 'SYSTEM' });
     expect(where.sql).toContain('"notifications"."type" = $3');
     expect(where.params).toContain('SYSTEM');
   });
 
-  it('filters isRead=false explicitly (false is a real filter, not "absent")', async () => {
+  it('lọc tường minh isRead=false (false là bộ lọc thật, không phải "bỏ trống")', async () => {
     const { where } = await runFindAll({ isRead: false });
     expect(where.sql).toContain('"notifications"."is_read" = $3');
     expect(where.params).toContain(false);
   });
 
-  it('filters isRead=true explicitly', async () => {
+  it('lọc tường minh isRead=true', async () => {
     const { where } = await runFindAll({ isRead: true });
     expect(where.params).toContain(true);
   });
 
-  it('applies the same WHERE to the count and the page query', async () => {
+  it('áp cùng một WHERE cho truy vấn đếm và truy vấn trang', async () => {
     const { where, rowsWhere } = await runFindAll({ type: 'SYSTEM', isRead: false });
     expect(rowsWhere.sql).toBe(where.sql);
     expect(rowsWhere.params).toEqual(where.params);

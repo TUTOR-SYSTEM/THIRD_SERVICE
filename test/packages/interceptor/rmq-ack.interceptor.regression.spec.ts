@@ -23,7 +23,7 @@ describe('RmqAckInterceptor (TRD3-06, F-24)', () => {
     channel = { ack: jest.fn(), nack: jest.fn() };
   });
 
-  it('acks the message only after the handler completes', async () => {
+  it('chỉ ack thông điệp sau khi handler hoàn tất', async () => {
     const interceptor = new RmqAckInterceptor();
     const result = await lastValueFrom(
       interceptor.intercept(ctx(), { handle: () => of({ ok: true }) }),
@@ -35,7 +35,7 @@ describe('RmqAckInterceptor (TRD3-06, F-24)', () => {
     expect(channel.nack).not.toHaveBeenCalled();
   });
 
-  it('nacks without requeue and rethrows when the handler fails unexpectedly', async () => {
+  it('nack không đưa lại hàng đợi và ném lại lỗi khi handler thất bại bất ngờ', async () => {
     const interceptor = new RmqAckInterceptor();
     const boom = new Error('boom');
 
@@ -48,7 +48,7 @@ describe('RmqAckInterceptor (TRD3-06, F-24)', () => {
   });
 
   it.each([400, 401, 403, 404, 422, 429])(
-    'acks a permanent %i client error instead of dead-lettering its payload (F-24)',
+    'ack lỗi client vĩnh viễn %i thay vì đẩy payload vào dead-letter (F-24)',
     async (status) => {
       const interceptor = new RmqAckInterceptor();
       const err = new HttpException('client error', status);
@@ -62,7 +62,7 @@ describe('RmqAckInterceptor (TRD3-06, F-24)', () => {
     },
   );
 
-  it('acks a validation BadRequestException (no secret payload in the DLQ)', async () => {
+  it('ack BadRequestException do kiểm tra dữ liệu (không để payload bí mật vào DLQ)', async () => {
     const interceptor = new RmqAckInterceptor();
     const err = new BadRequestException('senderId must be uuid');
 
@@ -73,7 +73,7 @@ describe('RmqAckInterceptor (TRD3-06, F-24)', () => {
     expect(channel.nack).not.toHaveBeenCalled();
   });
 
-  it.each([500, 503])('nacks a %i server error to the DLQ for inspection', async (status) => {
+  it.each([500, 503])('nack lỗi server %i vào DLQ để kiểm tra', async (status) => {
     const interceptor = new RmqAckInterceptor();
     const err =
       status === 503
@@ -88,7 +88,7 @@ describe('RmqAckInterceptor (TRD3-06, F-24)', () => {
     expect(channel.ack).not.toHaveBeenCalled();
   });
 
-  it('does not throw into the handler when ack itself fails', async () => {
+  it('không ném lỗi vào handler khi chính lệnh ack thất bại', async () => {
     channel.ack.mockImplementation(() => {
       throw new Error('channel closed');
     });
@@ -99,7 +99,7 @@ describe('RmqAckInterceptor (TRD3-06, F-24)', () => {
     ).resolves.toBe('done');
   });
 
-  it('leaves non-RPC contexts untouched', async () => {
+  it('không đụng tới context không phải RPC', async () => {
     const interceptor = new RmqAckInterceptor();
     await lastValueFrom(interceptor.intercept(ctx('http'), { handle: () => of(1) }));
     expect(channel.ack).not.toHaveBeenCalled();
