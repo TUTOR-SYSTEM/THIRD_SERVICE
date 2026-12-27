@@ -8,7 +8,7 @@ import { getJwtTokensConfig } from '@packages/configs/jwt-sign.config';
 import { resolveCorsOrigins, resolveTrustProxy } from '@packages/helpers';
 import { Logger } from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
-import { MicroserviceOptions, RmqOptions, Transport } from '@nestjs/microservices';
+import { MicroserviceOptions, RmqOptions } from '@nestjs/microservices';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { ResponseInterceptor } from '@packages/interceptor/response.interceptor';
@@ -30,8 +30,11 @@ import {
 import {
   RPC_MAX_ATTEMPTS,
   RPC_REPLAY_TTL_SECONDS,
+  RPC_SETTLED_TTL_SECONDS,
   type RpcReplayGuard,
 } from '@packages/helpers/rpc-replay.helper';
+import { rpcCallerCheck } from '@packages/helpers/rpc-caller.policy';
+import { rmqServer } from '@packages/helpers/rmq-exchange';
 
 async function bootstrap() {
   // third-service verifies the user identity gateway/tutor seal on RPC: the secret is required.
@@ -93,9 +96,8 @@ async function bootstrap() {
   );
 
   const rmqMicroservice = app.connectMicroservice<MicroserviceOptions>(
-    {
-      transport: Transport.RMQ,
-      options: {
+    rmqServer(
+      {
         urls: [rabbitMq] as NonNullable<RmqOptions['options']>['urls'],
         queue: process.env.THIRD_QUEUE ?? 'third_queue',
         queueOptions: { durable: true },
@@ -104,7 +106,8 @@ async function bootstrap() {
         noAck: false,
         prefetchCount: 10,
       },
-    },
+      ['gateway', 'user', 'tutor'],
+    ),
     { deferInitialization: true },
   );
 
@@ -118,15 +121,18 @@ async function bootstrap() {
   // Replay guard: each rpcSig / identity seal is honoured once (marker in Redis); a broker
   // redelivery of an unfinished message runs again.
   const redisService = app.get(RedisService);
+  // S-04: each peer's key is limited to the patterns and roles that peer really sends.
+  const callerCheck = rpcCallerCheck();
   const replayGuard: RpcReplayGuard = {
     claim: (key, redelivered) =>
       redisService.claimRpcMessage(key, redelivered, RPC_REPLAY_TTL_SECONDS, RPC_MAX_ATTEMPTS),
-    done: (key) => redisService.completeRpcMessage(key, RPC_REPLAY_TTL_SECONDS),
+    done: (key) => redisService.completeRpcMessage(key, RPC_SETTLED_TTL_SECONDS),
+    failed: (key) => redisService.expireRpcMessage(key, RPC_SETTLED_TTL_SECONDS),
   };
   rmqMicroservice.useGlobalInterceptors(
     new RmqAckInterceptor(),
-    new RpcIdentityInterceptor(rpcKeys, replayGuard),
-    new RpcSignatureInterceptor(rpcKeys, replayGuard),
+    new RpcIdentityInterceptor(rpcKeys, replayGuard, callerCheck),
+    new RpcSignatureInterceptor(rpcKeys, replayGuard, callerCheck),
     new TraceContextInterceptor(),
   );
 

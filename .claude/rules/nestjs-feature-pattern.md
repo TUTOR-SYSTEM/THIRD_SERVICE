@@ -59,7 +59,7 @@ Same as every other service: `@Global()` module, no repository, exported so any 
 inject it directly.
 
 - `redis` — one `RedisService` owning the `ioredis` connection lifecycle
-  (`OnModuleDestroy`), plus `RedisController` (HTTP, ADMIN only via `AdminRoleGuard`, registered in `RedisModule` so it shows in Swagger; routes mirror the RPC names: `GET /redis/get|exists|ttl`, `POST /redis/set|getdel|incr` (`getdel` replies 404 when the key is missing, RPC and HTTP alike), `DELETE /redis/del|delByPrefix`; every route returns 403 for sensitive key families) and
+  (`OnModuleDestroy`), plus `RedisController` (HTTP, ADMIN only via `AdminRoleGuard`, registered in `RedisModule` so it shows in Swagger; routes mirror the RPC names: `GET /redis/get|exists|ttl`, `POST /redis/set|getdel|incr` (`getdel` replies 404 when the key is missing, RPC and HTTP alike), `DELETE /redis/del|delByPrefix`; every route only allows `admin:` keys (403 otherwise), `set` requires `ttlSeconds`) and
   `RedisRpcController` (`@MessagePattern('redis.get'|'redis.set')` +
   `@EventPattern('redis.del')`) — both call the same unmodified `RedisService`.
 

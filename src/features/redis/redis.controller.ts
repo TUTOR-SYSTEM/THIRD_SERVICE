@@ -23,7 +23,7 @@ import { AdminRoleGuard } from '@packages/guards';
 import { ZodValidationPipe } from '@packages/pipes';
 import { z } from 'zod';
 import {
-  isSensitiveRedisKey,
+  isAdminRedisKey,
   REDIS_MAX_KEYS_PER_CALL,
   REDIS_TTL_MAX_SECONDS,
   REDIS_WINDOW_MAX_SECONDS,
@@ -41,8 +41,7 @@ const setSchema = z.object({
     .number({ message: 'ttlSeconds must be a positive integer' })
     .int('ttlSeconds must be a positive integer')
     .positive('ttlSeconds must be a positive integer')
-    .max(REDIS_TTL_MAX_SECONDS, 'ttlSeconds is larger than the 30-day limit')
-    .optional(),
+    .max(REDIS_TTL_MAX_SECONDS, 'ttlSeconds is larger than the 30-day limit'),
 });
 
 const delSchema = z.object({
@@ -75,9 +74,9 @@ type IncrDto = z.infer<typeof incrSchema>;
 
 /**
  * ADMIN only (JWT + role). HTTP mirror of `RedisRpcController` (same `<feature>/<rpcMethod>` route names). Every route
- * delegates to the unmodified `RedisService`. Any key (or prefix) in a sensitive family is refused
- * with 403 on every route, so sessions, refresh tokens and reset tokens cannot be read, written,
- * consumed or bulk-deleted over HTTP.
+ * delegates to the unmodified `RedisService`. Only `admin:` keys are allowed (403 otherwise) and
+ * every write must expire, so application keys cannot be read, written, consumed or bulk-deleted
+ * over HTTP.
  */
 @ApiTags('Redis')
 @ApiBearerAuth('access-token')
@@ -90,12 +89,12 @@ export class RedisController {
   @ApiOperation({ summary: 'Get Redis value', description: 'Retrieve a value from Redis by key' })
   @ApiQuery({ name: 'key', required: true, type: String, description: 'Redis key' })
   @SwaggerResponse({ status: 200, description: 'Value retrieved (null if key does not exist)' })
-  @SwaggerResponse({ status: 403, description: 'Sensitive key family' })
+  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
   async get(@Query('key') key: string): Promise<string | null> {
     if (typeof key !== 'string' || key.length === 0 || key.length > 256) {
       throw new BadRequestException('key is required (max 256 characters, a single value)');
     }
-    this.assertNotSensitive([key]);
+    this.assertAdminKeys([key]);
     return this.redisService.get(key);
   }
 
@@ -106,9 +105,9 @@ export class RedisController {
   })
   @ApiQuery({ name: 'key', required: true, type: String })
   @SwaggerResponse({ status: 200, description: 'true if the key exists' })
-  @SwaggerResponse({ status: 403, description: 'Sensitive key family' })
+  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
   async exists(@Query(new ZodValidationPipe<KeyDto>(keySchema)) { key }: KeyDto) {
-    this.assertNotSensitive([key]);
+    this.assertAdminKeys([key]);
     return this.redisService.exists(key);
   }
 
@@ -119,19 +118,19 @@ export class RedisController {
   })
   @ApiQuery({ name: 'key', required: true, type: String })
   @SwaggerResponse({ status: 200, description: 'Remaining TTL in seconds' })
-  @SwaggerResponse({ status: 403, description: 'Sensitive key family' })
+  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
   async ttl(@Query(new ZodValidationPipe<KeyDto>(keySchema)) { key }: KeyDto) {
-    this.assertNotSensitive([key]);
+    this.assertAdminKeys([key]);
     return this.redisService.ttl(key);
   }
 
   @Post('set')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Set Redis value', description: 'Write a string value, optional TTL' })
+  @ApiOperation({ summary: 'Set Redis value', description: 'Write a string value with a TTL' })
   @ApiBody({
     schema: {
       type: 'object',
-      required: ['key', 'value'],
+      required: ['key', 'value', 'ttlSeconds'],
       properties: {
         key: { type: 'string' },
         value: { type: 'string' },
@@ -140,9 +139,9 @@ export class RedisController {
     },
   })
   @SwaggerResponse({ status: 200, description: 'Value stored' })
-  @SwaggerResponse({ status: 403, description: 'Sensitive key family' })
+  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
   async set(@Body(new ZodValidationPipe<SetDto>(setSchema)) body: SetDto) {
-    this.assertNotSensitive([body.key]);
+    this.assertAdminKeys([body.key]);
     await this.redisService.set(body.key, body.value, body.ttlSeconds);
     return { ok: true };
   }
@@ -158,9 +157,9 @@ export class RedisController {
   })
   @SwaggerResponse({ status: 200, description: 'Value returned and key deleted' })
   @SwaggerResponse({ status: 404, description: 'Key does not exist (or already consumed)' })
-  @SwaggerResponse({ status: 403, description: 'Sensitive key family' })
+  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
   async getdel(@Body(new ZodValidationPipe<KeyDto>(keySchema)) { key }: KeyDto) {
-    this.assertNotSensitive([key]);
+    this.assertAdminKeys([key]);
     const value = await this.redisService.getdel(key);
     if (value === null) throw new NotFoundException('Redis key not found');
     return value;
@@ -183,9 +182,9 @@ export class RedisController {
     },
   })
   @SwaggerResponse({ status: 200, description: 'Count after increment' })
-  @SwaggerResponse({ status: 403, description: 'Sensitive key family' })
+  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
   async incr(@Body(new ZodValidationPipe<IncrDto>(incrSchema)) body: IncrDto) {
-    this.assertNotSensitive([body.key]);
+    this.assertAdminKeys([body.key]);
     const count = await this.redisService.incrWithWindow(body.key, body.windowSeconds);
     return { count };
   }
@@ -200,9 +199,9 @@ export class RedisController {
     },
   })
   @SwaggerResponse({ status: 200, description: 'Number of keys deleted' })
-  @SwaggerResponse({ status: 403, description: 'Sensitive key family' })
+  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
   async del(@Body(new ZodValidationPipe<DelDto>(delSchema)) body: DelDto) {
-    this.assertNotSensitive(body.keys);
+    this.assertAdminKeys(body.keys);
     const deleted = await this.redisService.del(...body.keys);
     return { deleted };
   }
@@ -217,17 +216,17 @@ export class RedisController {
     schema: { type: 'object', required: ['prefix'], properties: { prefix: { type: 'string' } } },
   })
   @SwaggerResponse({ status: 200, description: 'Number of keys deleted' })
-  @SwaggerResponse({ status: 403, description: 'Sensitive key family' })
+  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
   async delByPrefix(
     @Body(new ZodValidationPipe<DelByPrefixDto>(delByPrefixSchema)) body: DelByPrefixDto,
   ) {
-    this.assertNotSensitive([body.prefix]);
+    this.assertAdminKeys([body.prefix]);
     const deleted = await this.redisService.delByPrefix(body.prefix);
     return { deleted };
   }
 
-  private assertNotSensitive(keys: string[]): void {
-    if (keys.some((key) => isSensitiveRedisKey(key))) {
+  private assertAdminKeys(keys: string[]): void {
+    if (!keys.every(isAdminRedisKey)) {
       throw new ForbiddenException('Access to this Redis key is not allowed');
     }
   }

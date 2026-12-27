@@ -45,9 +45,10 @@ describe('F-01 gia cố HTTP của RedisController', () => {
     );
   });
 
-  it('vẫn phục vụ khoá không nhạy cảm', async () => {
+  it('chỉ phục vụ khoá họ admin:', async () => {
     redis.get.mockResolvedValue('v');
-    await expect(controller.get('cache:foo')).resolves.toBe('v');
+    await expect(controller.get('admin:foo')).resolves.toBe('v');
+    await expect(controller.get('cache:foo')).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
 

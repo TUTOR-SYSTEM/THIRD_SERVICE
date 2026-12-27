@@ -24,6 +24,7 @@ function ctx(pattern: string, data: unknown, redelivered: boolean) {
 const guard = (result: RpcClaimResult = 'run') => ({
   claim: jest.fn<Promise<RpcClaimResult>, [string, boolean]>().mockResolvedValue(result),
   done: jest.fn<Promise<void>, [string]>().mockResolvedValue(undefined),
+  failed: jest.fn<Promise<void>, [string]>().mockResolvedValue(undefined),
 });
 
 const mail = (signedAt = Date.now()) =>
@@ -87,6 +88,15 @@ describe('Message được giao lại sau crash (B-02)', () => {
       'smtp',
     );
     expect(g.done).not.toHaveBeenCalled();
+    expect(g.failed).toHaveBeenCalledTimes(1);
+  });
+
+  it('lỗi Redis khi rút TTL vẫn trả về lỗi gốc của handler', async () => {
+    const g = guard();
+    g.failed.mockRejectedValue(new Error('redis down'));
+    await expect(run(g, mail(), false, () => throwError(() => new Error('smtp')))).rejects.toThrow(
+      'smtp',
+    );
   });
 
   it('lỗi Redis khi ghi done không làm hỏng message đã xử lý xong', async () => {
@@ -99,15 +109,20 @@ describe('Message được giao lại sau crash (B-02)', () => {
     await expect(run(guard('exhausted'), mail(), true)).rejects.toMatchObject({ status: 503 });
   });
 
-  it('không chạy song song khi lần đầu còn đang xử lý trong cùng process', async () => {
+  it('bản giao lại trong cùng process chờ lần đầu, không chạy lần hai', async () => {
     const data = mail();
     const pending = new Subject<string>();
-    const first = run(guard(), data, false, () => pending);
+    const handle = jest.fn(() => pending);
+    const g = guard();
+    const first = run(g, data, false, handle);
+    const again = run(g, data, true, handle);
     await new Promise((resolve) => setImmediate(resolve));
 
-    await expect(run(guard(), data, true)).rejects.toMatchObject({ status: 503 });
     pending.next('sent');
     pending.complete();
     await expect(first).resolves.toBe('sent');
+    await expect(again).resolves.toBe('sent');
+    expect(handle).toHaveBeenCalledTimes(1);
+    expect(g.claim).toHaveBeenCalledTimes(1);
   });
 });

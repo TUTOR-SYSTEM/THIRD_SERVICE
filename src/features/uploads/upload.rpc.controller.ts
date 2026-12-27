@@ -116,15 +116,15 @@ export class UploadRpcController {
   }
 
   /**
-   * ADMIN may delete any object. STUDENT may delete only their own upload, and a submitted file
-   * only while the exercise is in GRADING (`deleteOwned`). Every other role is rejected (fail
-   * closed). Replies `{ ok, key }` so the caller never sees an empty reply.
+   * ADMIN may delete any object. TUTOR and STUDENT may delete only their own upload
+   * (`deleteOwned`, as over HTTP), a student's submitted file only while the exercise is in
+   * GRADING. Every other role is rejected (fail closed). Replies `{ ok, key }` so the caller never sees an empty reply.
    */
   @MessagePattern('upload.delete')
   async del(@Payload() payload: { key: string; userId?: string; role?: string }) {
     if (payload?.role === 'ADMIN') {
       await this.uploadService.delete(payload.key);
-    } else if (payload?.role === 'STUDENT') {
+    } else if (payload?.role === 'TUTOR' || payload?.role === 'STUDENT') {
       await this.uploadService.deleteOwned(payload.key, this.requireActor(payload));
     } else {
       throw new ForbiddenException(ERROR_MESSAGES.ADMIN_ROLE_REQUIRED);
