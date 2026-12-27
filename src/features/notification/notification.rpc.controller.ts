@@ -7,19 +7,22 @@ import {
 } from '@packages/entities/notification';
 import { NotificationService } from './notification.service';
 
+// user_id is a uuid column: a non-uuid userId would make Postgres throw (500, message dead-lettered)
+// instead of a 400 the caller can fix. z.guid() accepts any 8-4-4-4-12 hex id, as Postgres does.
+const recipientIdSchema = z.guid({ message: 'userId must be a UUID' });
 const actorSchema = z.object({
   id: z.string().min(1),
-  userId: z.string().min(1),
+  userId: recipientIdSchema,
   role: z.string().optional(),
 });
 const getAllSchema = z.object({
-  userId: z.string().min(1),
+  userId: recipientIdSchema,
   query: getNotificationsQuerySchema
     .optional()
     .default(() => getNotificationsQuerySchema.parse({})),
 });
 const createPayloadSchema = z.object({ role: z.string().optional() });
-const markAllSchema = z.object({ userId: z.string().min(1) });
+const markAllSchema = z.object({ userId: recipientIdSchema });
 
 function parse<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
   const result = schema.safeParse(data ?? {});

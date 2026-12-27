@@ -66,9 +66,11 @@ compose pull "$SERVICE"
 log "Chạy container mới"
 compose up -d --no-build "$SERVICE"
 
-# Có phản hồi HTTP (khác 5xx) là service đã lắng nghe
+# Khoẻ = GET /health/ready trả 200 (Redis, Postgres và listener RabbitMQ đều sẵn sàng).
+# Image cũ chưa có route này (404) thì quay về cách cũ: GET / trả dưới 500.
 wait_healthy() {
-  local check="fetch('http://127.0.0.1:$PORT/').then(r => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))"
+  local base="http://127.0.0.1:$PORT"
+  local check="fetch('$base/health/ready').then(r => r.status === 404 ? fetch('$base/').then(o => o.status < 500) : r.status === 200).then(ok => process.exit(ok ? 0 : 1), () => process.exit(1))"
   for _ in $(seq 1 30); do
     if compose exec -T "$SERVICE" node -e "$check" >/dev/null 2>&1; then
       return 0
