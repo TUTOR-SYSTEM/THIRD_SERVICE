@@ -38,7 +38,7 @@ Bật "Require a pull request before merging" và "Require status checks to pass
 
 ## Rollback
 
-`scripts/deploy.sh` gắn tag cục bộ `tutor-third:rollback` cho image đang chạy trước khi kéo bản mới. Bản mới không qua health check thì script tự chạy lại image đó và vẫn báo lỗi (job `deploy` đỏ, `latest` không bị đổi).
+`scripts/deploy.sh` coi bản mới là khoẻ khi `GET /health/ready` trả 200 (Redis, Postgres và listener RabbitMQ đều sẵn sàng), chờ tối đa 60 giây. Script gắn tag cục bộ `tutor-third:rollback` cho image đang chạy trước khi kéo bản mới. Bản mới không qua health check thì script tự chạy lại image đó và vẫn báo lỗi (job `deploy` đỏ, `latest` không bị đổi).
 
 Quay lại một version cụ thể bằng tay:
 
