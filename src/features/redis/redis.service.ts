@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { Redis, type RedisOptions } from 'ioredis';
 import {
   isIncrAllowedKey,
+  isIncrByAllowedKey,
   REDIS_MAX_KEYS_PER_CALL,
   REDIS_TTL_MAX_SECONDS,
   REDIS_WINDOW_MAX_SECONDS,
@@ -261,6 +262,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     await this.client.set(this.requireKey(key), 'done', 'EX', Math.ceil(ttlSeconds));
   }
 
+  /** Shortens the marker of a failed message and keeps its value. */
+  async expireRpcMessage(key: string, ttlSeconds: number): Promise<void> {
+    await this.client.expire(this.requireKey(key), Math.ceil(ttlSeconds));
+  }
+
   /**
    * Atomic read-and-delete (GETDEL): returns the value and removes the key in one step, so two
    * concurrent callers can never both read the same single-use token.
@@ -292,11 +298,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   /** Atomic INCRBY that also guarantees the key has a TTL (set when missing). */
   async incrByWithWindow(key: string, amount: number, windowSeconds: number): Promise<number> {
     const safeKey = this.requireKey(key);
+    if (!isIncrByAllowedKey(safeKey)) {
+      throw new BadRequestException('key family is not allowed for incrBy');
+    }
     if (!Number.isInteger(amount) || amount <= 0) {
       throw new BadRequestException('amount must be a positive integer');
     }
     if (!Number.isInteger(windowSeconds) || windowSeconds <= 0) {
       throw new BadRequestException('windowSeconds must be a positive integer');
+    }
+    if (windowSeconds > REDIS_WINDOW_MAX_SECONDS) {
+      throw new BadRequestException('windowSeconds is larger than the 1-day limit');
     }
     const count = await this.client.eval(
       INCRBY_WITH_WINDOW_SCRIPT,

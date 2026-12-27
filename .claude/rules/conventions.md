@@ -59,10 +59,11 @@ or different in third-service.
   expecting it to be wired up; it isn't.
 - **New error codes need a gateway copy**: add the key to `src/data/i18n/error.i18n.ts` and also to `../gateway/src/data/i18n/error.i18n.ts` (gateway localizes codes with its own dictionary, so a missing key reaches clients as the raw code).
 - **RPC replay guard is two-state** (`rpc-replay.helper.ts`, `runOnce`): the Redis marker is `p:<attempts>`
-  while processing and `done` after success. A broker-`redelivered` message that is not `done` runs
+  while processing (TTL 24h10m) and `done` after success (TTL 15 min; a failed handler also shortens
+  its `p:` marker to 15 min). A broker-`redelivered` message that is not `done` runs
   again (MAC still checked, signature age up to 24h), at most 3 deliveries, then DLQ (503, never 4xx:
   `RmqAckInterceptor` acks and drops 4xx). Delivery is therefore at-least-once: a crash between the
-  side effect and `done` repeats it. DLQ messages that are signed or sealed cannot be replayed.
+  side effect and `done` repeats it, as does a lost ack redelivered more than 15 min after `done`. DLQ messages that are signed or sealed cannot be replayed.
 - **Failed `email.*` messages, and `redis.set` on a sensitive key, are never dead-lettered** (S-03:
   they carry passwords/OTP/tokens/sessions).
   `RmqAckInterceptor` acks and drops them; the caller gets the error reply and must resend.
@@ -71,3 +72,7 @@ or different in third-service.
   `redis-keys.policy.ts` is identical in third/user/tutor/gateway: change all four together.
 - **Guard order** (S-06): `IpRateLimitGuard` (per IP, 300/60s, before auth) → `JwtAuthGuard` →
   `LanguageGuard` → `TokenBucketGuard` (per user and route).
+- **RabbitMQ per-target exchanges** (TS-01, `rmq-exchange.ts`, identical in all four services): with `RMQ_EXCHANGES=true` (all compose files) requests go to `rpc.<target>` and replies to `rpc.reply.<caller>`; no broker account may write to `amq.default`. A new caller/target pair needs both the `callers` list in the target's `main.ts` and the grants in `docker/rabbitmq/init-acl.mjs` (identical in four repos). Off, e.g. local dev as admin, Nest's default transport is used.
+- **RPC keys are limited per peer** (S-04): a valid MAC only proves which pair signed. third allow-lists patterns and roles in `rpc-caller.policy.ts`; user-service limits tutor's key to the two link patterns; tutor accepts only the gateway's key. A new cross-service call must be added there. tutor-service notifies as `SYSTEM`, never `ADMIN`. `RPC_ACTOR_SECRET` is ignored for any pair that has its `RPC_KEY_*`.
+- **Redis key allow-lists** (`redis-keys.policy.ts`): ADMIN HTTP routes only `ADMIN_KEY_PREFIXES` (`admin:`, TTL required on set); `incrByWithWindow` only `INCRBY_ALLOWED_PREFIXES` (`upload-rate:`), window at most 1 day.
+- **Replay guard `inFlight`** is per process: a redelivery during a run joins it (same result, one ack). Across replicas delivery stays at-least-once.

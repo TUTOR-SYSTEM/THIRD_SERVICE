@@ -33,6 +33,7 @@ function memoryClaim(): RpcReplayGuard & { keys: Map<string, string> } {
       keys.set(key, 'done');
       return Promise.resolve();
     },
+    failed: () => Promise.resolve(),
   };
 }
 
@@ -87,6 +88,7 @@ describe('Chống phát lại của RpcSignatureInterceptor', () => {
     const interceptor = new RpcSignatureInterceptor([SECRET], {
       claim: () => Promise.reject(new Error('ECONNREFUSED')),
       done: () => Promise.resolve(),
+      failed: () => Promise.resolve(),
     });
     await expect(
       lastValueFrom(interceptor.intercept(ctx('redis.del', message()), handler())),

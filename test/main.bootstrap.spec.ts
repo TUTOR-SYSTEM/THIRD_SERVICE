@@ -192,6 +192,6 @@ describe('Khởi động ứng dụng (main.ts)', () => {
     await expect(identity.guard.claim('khoa', true)).resolves.toBe('run');
     await identity.guard.done('khoa');
     expect(redis.claimRpcMessage).toHaveBeenCalledWith('khoa', true, 87000, 3);
-    expect(redis.completeRpcMessage).toHaveBeenCalledWith('khoa', 87000);
+    expect(redis.completeRpcMessage).toHaveBeenCalledWith('khoa', 900);
   });
 });
