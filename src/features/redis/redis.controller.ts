@@ -26,9 +26,8 @@ import {
   isAdminRedisKey,
   REDIS_MAX_KEYS_PER_CALL,
   REDIS_TTL_MAX_SECONDS,
-  REDIS_WINDOW_MAX_SECONDS,
 } from '@packages/helpers/redis-keys.policy';
-import { DELETABLE_PREFIX_PATTERN, RedisService } from './redis.service';
+import { RedisService } from './redis.service';
 
 const keySchema = z.object({
   key: z.string({ message: 'key is required' }).min(1, 'key is required').max(256),
@@ -51,26 +50,9 @@ const delSchema = z.object({
     .max(REDIS_MAX_KEYS_PER_CALL, 'too many keys in one call'),
 });
 
-const delByPrefixSchema = z.object({
-  prefix: z
-    .string({ message: 'prefix is required' })
-    .regex(DELETABLE_PREFIX_PATTERN, 'prefix must be session:<uuid>: or refresh:<uuid>:'),
-});
-
-const incrSchema = z.object({
-  key: z.string({ message: 'key is required' }).min(1, 'key is required').max(256),
-  windowSeconds: z
-    .number({ message: 'windowSeconds must be a positive integer' })
-    .int('windowSeconds must be a positive integer')
-    .positive('windowSeconds must be a positive integer')
-    .max(REDIS_WINDOW_MAX_SECONDS, 'windowSeconds is larger than the 1-day limit'),
-});
-
 type KeyDto = z.infer<typeof keySchema>;
 type SetDto = z.infer<typeof setSchema>;
 type DelDto = z.infer<typeof delSchema>;
-type DelByPrefixDto = z.infer<typeof delByPrefixSchema>;
-type IncrDto = z.infer<typeof incrSchema>;
 
 /**
  * ADMIN only (JWT + role). HTTP mirror of `RedisRpcController` (same `<feature>/<rpcMethod>` route names). Every route
@@ -165,30 +147,6 @@ export class RedisController {
     return value;
   }
 
-  @Post('incr')
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Increment fixed-window counter',
-    description: 'Returns the count after this increment; window starts when the key is created',
-  })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['key', 'windowSeconds'],
-      properties: {
-        key: { type: 'string' },
-        windowSeconds: { type: 'integer', minimum: 1 },
-      },
-    },
-  })
-  @SwaggerResponse({ status: 200, description: 'Count after increment' })
-  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
-  async incr(@Body(new ZodValidationPipe<IncrDto>(incrSchema)) body: IncrDto) {
-    this.assertAdminKeys([body.key]);
-    const count = await this.redisService.incrWithWindow(body.key, body.windowSeconds);
-    return { count };
-  }
-
   @Delete('del')
   @ApiOperation({ summary: 'Delete Redis keys', description: 'Delete one or more keys' })
   @ApiBody({
@@ -203,25 +161,6 @@ export class RedisController {
   async del(@Body(new ZodValidationPipe<DelDto>(delSchema)) body: DelDto) {
     this.assertAdminKeys(body.keys);
     const deleted = await this.redisService.del(...body.keys);
-    return { deleted };
-  }
-
-  @Delete('delByPrefix')
-  @ApiOperation({
-    summary: 'Delete keys by prefix',
-    description:
-      'Only session:<uuid>: / refresh:<uuid>: prefixes (both are sensitive, so refused here)',
-  })
-  @ApiBody({
-    schema: { type: 'object', required: ['prefix'], properties: { prefix: { type: 'string' } } },
-  })
-  @SwaggerResponse({ status: 200, description: 'Number of keys deleted' })
-  @SwaggerResponse({ status: 403, description: 'Key outside the admin: family' })
-  async delByPrefix(
-    @Body(new ZodValidationPipe<DelByPrefixDto>(delByPrefixSchema)) body: DelByPrefixDto,
-  ) {
-    this.assertAdminKeys([body.prefix]);
-    const deleted = await this.redisService.delByPrefix(body.prefix);
     return { deleted };
   }
 
