@@ -38,6 +38,11 @@ services:
       RMQ_EXCHANGES: 'true'
       RABBITMQ_PASSWORD: ${RABBITMQ_THIRD_PASSWORD:?set RABBITMQ_THIRD_PASSWORD}
       PORT: '4003'
+      # Số proxy đứng trước third (L4). third không publish cổng nên mọi request HTTP đều đi qua
+      # ít nhất một proxy trong mạng tutor-app; thiếu biến này thì request.ip là IP của proxy và mọi
+      # người dùng chung một bucket giới hạn tần suất. Có 2 tầng (vd Nginx -> gateway -> third) thì
+      # đặt TRUST_PROXY=2 trong docker.env.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
       # Production-safe default: Swagger, 5xx stack traces and dev CORS are off.
       # Local dev override: NODE_ENV=development docker compose --env-file docker.env up
       NODE_ENV: ${NODE_ENV:-production}
