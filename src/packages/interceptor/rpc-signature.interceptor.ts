@@ -16,6 +16,7 @@ import {
   rpcVerificationTime,
   runOnce,
 } from '@packages/helpers/rpc-replay.helper';
+import type { RpcCallerCheck } from '@packages/helpers/rpc-caller.policy';
 
 /** Plain handler name, such as `redis.get`. */
 const PLAIN_PATTERN = /^[A-Za-z0-9_.-]+$/;
@@ -32,6 +33,7 @@ export class RpcSignatureInterceptor implements NestInterceptor {
   constructor(
     private readonly secrets: string[],
     private readonly guard?: RpcReplayGuard,
+    private readonly callerCheck?: RpcCallerCheck,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -51,7 +53,11 @@ export class RpcSignatureInterceptor implements NestInterceptor {
     const redelivered = !!this.guard && isRedelivered(rpc.getContext<RmqContext>());
     const signedAt = (data as { rpcSigTs?: unknown } | undefined)?.rpcSigTs;
     const now = rpcVerificationTime(signedAt, redelivered);
-    if (!this.secrets.some((secret) => verifyRpcSignature(pattern, data, secret, now))) {
+    const verified = this.secrets.filter((secret) =>
+      verifyRpcSignature(pattern, data, secret, now),
+    );
+    const role = (data as { role?: unknown } | undefined)?.role;
+    if (verified.length === 0 || this.callerCheck?.(verified, pattern, role) === false) {
       throw new ForbiddenException('FORBIDDEN_RPC_SIGNATURE');
     }
     const sig = (data as { rpcSig: string }).rpcSig;

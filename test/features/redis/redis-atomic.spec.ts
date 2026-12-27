@@ -31,6 +31,13 @@ describe('Các hàm nguyên tử của RedisService', () => {
     expect(spy).toHaveBeenCalledWith('rpc-replay:sig:a', 'done', 'EX', 600);
   });
 
+  it('expireRpcMessage chỉ rút TTL, giữ nguyên giá trị marker', async () => {
+    const spy = jest.spyOn(service.client, 'expire').mockResolvedValue(1);
+
+    await service.expireRpcMessage('rpc-replay:sig:a', 900);
+    expect(spy).toHaveBeenCalledWith('rpc-replay:sig:a', 900);
+  });
+
   it('getdel dùng GETDEL để đọc và xoá trong một bước nguyên tử', async () => {
     const spy = jest.spyOn(service.client, 'getdel').mockResolvedValue('user-1');
 

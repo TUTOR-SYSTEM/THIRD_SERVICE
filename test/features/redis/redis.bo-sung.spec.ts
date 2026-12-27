@@ -15,16 +15,26 @@ describe('RedisService.incrByWithWindow', () => {
 
   it('trả về tổng mới dưới dạng số', async () => {
     client.eval.mockResolvedValue('7');
-    await expect(service.incrByWithWindow('k', 3, 60)).resolves.toBe(7);
+    await expect(service.incrByWithWindow('upload-rate:u1:1', 3, 60)).resolves.toBe(7);
+  });
+
+  it.each([
+    ['login-fail:u1', 60],
+    ['upload-rate:u1:1', 86401],
+  ])('từ chối họ khoá lạ hoặc cửa sổ quá dài: %s %s', async (key, windowSeconds) => {
+    await expect(service.incrByWithWindow(key, 1, windowSeconds)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(client.eval).not.toHaveBeenCalled();
   });
 
   it.each([0, -1, 1.5])('từ chối amount = %s', async (amount) => {
-    await expect(service.incrByWithWindow('k', amount, 60)).rejects.toThrow(BadRequestException);
+    await expect(service.incrByWithWindow('upload-rate:u1:1', amount, 60)).rejects.toThrow(BadRequestException);
     expect(client.eval).not.toHaveBeenCalled();
   });
 
   it.each([0, -5, 2.5])('từ chối windowSeconds = %s', async (windowSeconds) => {
-    await expect(service.incrByWithWindow('k', 1, windowSeconds)).rejects.toThrow(
+    await expect(service.incrByWithWindow('upload-rate:u1:1', 1, windowSeconds)).rejects.toThrow(
       BadRequestException,
     );
     expect(client.eval).not.toHaveBeenCalled();
@@ -49,7 +59,7 @@ describe('Controller Redis (bổ sung)', () => {
     service.delByPrefix.mockResolvedValue(4);
     const controller = new RedisController(service as never);
 
-    await expect(controller.delByPrefix({ prefix: 'cache:' })).resolves.toEqual({ deleted: 4 });
+    await expect(controller.delByPrefix({ prefix: 'admin:cache:' })).resolves.toEqual({ deleted: 4 });
   });
 
   it('RPC delByPrefix trả về số khoá đã xoá', async () => {

@@ -130,7 +130,7 @@ describe('UploadRpcController (bổ sung)', () => {
     await expect(controller.owner({ key: 'uploads/a' })).resolves.toEqual({ owner: 'u1' });
   });
 
-  it.each(['TUTOR', undefined])('upload.delete từ chối role %s', async (role) => {
+  it.each(['PARENT', undefined])('upload.delete từ chối role %s', async (role) => {
     await expect(controller.del({ key: 'uploads/a', role })).rejects.toThrow(ForbiddenException);
     expect(service.delete).not.toHaveBeenCalled();
   });
@@ -147,5 +147,15 @@ describe('UploadRpcController (bổ sung)', () => {
       }),
     ).rejects.toThrow(BadRequestException);
     expect(service.upload).not.toHaveBeenCalled();
+  });
+});
+
+describe('upload.delete của TUTOR (L2)', () => {
+  it('đi qua deleteOwned, không dùng quyền xoá mọi file', async () => {
+    const service = { delete: jest.fn(), deleteOwned: jest.fn() };
+    const controller = new UploadRpcController(service as never);
+    await controller.del({ key: 'uploads/a', userId: 't1', role: 'TUTOR' });
+    expect(service.deleteOwned).toHaveBeenCalledWith('uploads/a', { userId: 't1', role: 'TUTOR' });
+    expect(service.delete).not.toHaveBeenCalled();
   });
 });
