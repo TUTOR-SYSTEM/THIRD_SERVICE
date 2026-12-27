@@ -227,6 +227,7 @@ See `.env.example` for all options. Key variables:
 | `MAIL_FROM` | Sender address |
 | `PASSWORD_RESET_URL_BASE` | Base URL for verify/account mail links; production requires public https |
 | `CLOUDFLARE_R2_ENDPOINT` / `_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` / `_BUCKET` / `_PUBLIC_URL` / `_REGION` | R2 uploads |
+| `TRUST_PROXY` | Number of proxy hops in front of third (Express `trust proxy`). Compose defaults to `1`; set it to the real count, or every caller shares one IP rate-limit bucket |
 | `CORS_ORIGINS` | Comma-separated allowlist; when unset, production disables CORS |
 | `NOTIFICATION_REDIRECT_HOSTS` | Allowed hosts for absolute `https://` notification redirect URLs |
 
