@@ -159,6 +159,12 @@ Everything else requires a valid **access** JWT (this service only verifies; tok
 | GET | `/upload/download?key=` | Owner/ADMIN stream (documents `attachment`, `nosniff`) |
 | DELETE | `/upload/delete/:key` | Owner/ADMIN |
 
+### Health
+| Method | Path | Description |
+|---|---|---|
+| GET | `/` | Liveness (public) |
+| GET | `/health/ready` | Readiness (public): 200 only when Redis, Postgres and the RabbitMQ listener are ready, else 503 |
+
 ### Redis (`/redis`, ADMIN only)
 | Method | Path | Description |
 |---|---|---|
