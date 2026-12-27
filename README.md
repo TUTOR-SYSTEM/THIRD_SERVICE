@@ -14,7 +14,7 @@ cd ../third
 # 2. Copy env and edit secrets (.env for local dev, docker.env for compose)
 cp .env.example .env
 cp .env.example docker.env
-# Required: JWT_ACCESS_SECRET, RPC_ACTOR_SECRET (>=32 chars), SMTP_*, MAIL_FROM, R2_*
+# Required: JWT_ACCESS_SECRET, RPC_KEY_GATEWAY_THIRD / RPC_KEY_TUTOR_THIRD / RPC_KEY_THIRD_USER (>=32 chars), SMTP_*, MAIL_FROM, R2_*
 bun run env:check          # fails fast on missing/weak variables (default: docker.env)
 
 # 3. Install dependencies
@@ -162,9 +162,9 @@ Everything else requires a valid **access** JWT (this service only verifies; tok
 ### Redis (`/redis`, ADMIN only)
 | Method | Path | Description |
 |---|---|---|
-| GET | `/redis/get` / `/redis/exists` / `/redis/ttl` | Read a non-sensitive key |
-| POST | `/redis/set` / `/redis/getdel` / `/redis/incr` | Write/counter (TTL cap 30 days) |
-| DELETE | `/redis/del` / `/redis/delByPrefix` | Delete keys (sensitive families return 403) |
+| GET | `/redis/get` / `/redis/exists` / `/redis/ttl` | Read an `admin:` key |
+| POST | `/redis/set` / `/redis/getdel` | Write (TTL required, cap 30 days) |
+| DELETE | `/redis/del` | Delete keys (keys outside `admin:` return 403) |
 
 ### RPC (RabbitMQ `third_queue`)
 `redis.*`, `email.*`, `notification.*`, `upload.*`, `health.redis` — see
@@ -198,7 +198,7 @@ query mirror (other tables in it are vestigial — do not query them from third)
 - **Validation**: Zod v4 schemas in `src/packages/entities/{domain}/` with `ZodValidationPipe`
 - **ORM**: Drizzle ORM with `postgres.js` for queries (token `'DRIZZLE'`); **DDL/migrations are Prisma in `../tutor`**.
 - **Auth**: Global `JwtAuthGuard` verifies access JWTs and the Redis session (`session:{userId}:{sid}`); `@Public()` bypasses. This repo issues no tokens.
-- **RPC security**: `email.*` and sensitive `redis.*` require an HMAC signature; identity (`userId`/`role`) is sealed. Secrets: `RPC_ACTOR_SECRET` (≥32 chars).
+- **RPC security**: `email.*` and sensitive `redis.*` require an HMAC signature; identity (`userId`/`role`) is sealed. One key per service pair (`RPC_KEY_*`, ≥32 chars); each pair's key may only send the patterns/roles in `rpc-caller.policy.ts`.
 - **Response**: Global interceptor enforces `{ statusCode, message, data, timestamp, method, path }`.
 - **Config**: `@nestjs/config`, fail-fast at boot for missing JWT/RPC secrets and invalid production `PASSWORD_RESET_URL_BASE`.
 
@@ -215,7 +215,8 @@ See `.env.example` for all options. Key variables:
 | `JWT_ACCESS_EXPIRES_SECONDS` / `JWT_REFRESH_EXPIRES_SECONDS` | TTL metadata (third does not sign tokens) |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_URL` | Redis connection |
 | `RABBITMQ_URL` or `RABBITMQ_HOST/PORT/USER/PASSWORD/VHOST/TLS` | Broker; `RABBITMQ_USER=third_svc`, `RABBITMQ_PASSWORD` is this service's own credential (not the broker admin) |
-| `RPC_ACTOR_SECRET` | Shared HMAC key for RPC seal/signature (≥32 chars, same in gateway/user/tutor) |
+| `RPC_KEY_GATEWAY_THIRD` / `RPC_KEY_TUTOR_THIRD` / `RPC_KEY_THIRD_USER` | Per-pair HMAC keys for RPC seal/signature (≥32 chars, distinct, same value in the peer service) |
+| `RPC_ACTOR_SECRET` | Legacy key shared by all services, used only for a pair whose key is unset. Production refuses to boot while any peer still uses it (or two pairs share a value) unless `RPC_ALLOW_LEGACY_KEY=true` |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_REQUIRE_TLS` | SMTP transport (STARTTLS required unless explicitly disabled) |
 | `MAIL_FROM` | Sender address |
 | `PASSWORD_RESET_URL_BASE` | Base URL for verify/account mail links; production requires public https |
