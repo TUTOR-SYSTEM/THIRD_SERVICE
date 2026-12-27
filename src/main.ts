@@ -35,6 +35,7 @@ import {
 } from '@packages/helpers/rpc-replay.helper';
 import { assertRpcCallerLimits, rpcCallerCheck } from '@packages/helpers/rpc-caller.policy';
 import { rmqServer } from '@packages/helpers/rmq-exchange';
+import { markRpcListenerReady } from '@packages/helpers/readiness';
 
 async function bootstrap() {
   // third-service verifies the user identity gateway/tutor seal on RPC: the secret is required.
@@ -180,12 +181,14 @@ async function bootstrap() {
   // HTTP is already up; a broker outage only degrades the RPC listener (F-33).
   void app
     .startAllMicroservices()
-    .then(() =>
+    .then(() => {
+      // L13: GET /health/ready reports ready only from here on.
+      markRpcListenerReady();
       Logger.log(
         `[THIRD] RabbitMQ listener bound (queue "${process.env.THIRD_QUEUE ?? 'third_queue'}")`,
         'Bootstrap',
-      ),
-    )
+      );
+    })
     .catch((error: unknown) =>
       Logger.warn(
         `[THIRD] RabbitMQ listener failed to start (${(error as Error)?.message ?? 'unknown'}); HTTP stays up`,
