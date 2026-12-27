@@ -19,6 +19,7 @@ import {
   rpcVerificationTime,
   runOnce,
 } from '@packages/helpers/rpc-replay.helper';
+import type { RpcCallerCheck } from '@packages/helpers/rpc-caller.policy';
 
 /**
  * Responder side of the identity seal (see rpc-identity.helper.ts). A message that names a user or a
@@ -32,6 +33,7 @@ export class RpcIdentityInterceptor implements NestInterceptor {
   constructor(
     private readonly secrets: string[],
     private readonly guard?: RpcReplayGuard,
+    private readonly callerCheck?: RpcCallerCheck,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -43,7 +45,9 @@ export class RpcIdentityInterceptor implements NestInterceptor {
     const redelivered = !!this.guard && isRedelivered(rpc.getContext<RmqContext>());
     const signedAt = (data as { identitySigTs?: unknown }).identitySigTs;
     const now = rpcVerificationTime(signedAt, redelivered);
-    if (!this.secrets.some((secret) => verifyRpcIdentity(pattern, data, secret, now))) {
+    const verified = this.secrets.filter((secret) => verifyRpcIdentity(pattern, data, secret, now));
+    const role = (data as { role?: unknown } | undefined)?.role;
+    if (verified.length === 0 || this.callerCheck?.(verified, pattern, role) === false) {
       throw new ForbiddenException('FORBIDDEN_RPC_IDENTITY');
     }
     const bind = (data as { identityBind: string }).identityBind;

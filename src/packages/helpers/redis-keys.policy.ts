@@ -71,6 +71,15 @@ export const INCR_ALLOWED_PREFIXES: readonly string[] = [
   'student-create-rate:',
 ];
 
+/** Counter families of `incrByWithWindow`. Kept apart so `redis.incr` cannot touch them. */
+export const INCRBY_ALLOWED_PREFIXES: readonly string[] = ['upload-rate:'];
+
+/**
+ * The only family the ADMIN HTTP routes may read or write. An allow-list: a new sensitive family
+ * is closed without anyone having to remember it. The gateway's `GET /redis` uses the same one.
+ */
+export const ADMIN_KEY_PREFIXES: readonly string[] = ['admin:'];
+
 function hasPrefix(key: unknown, prefixes: readonly string[]): boolean {
   if (typeof key !== 'string') return false;
   const lowered = key.toLowerCase();
@@ -79,6 +88,14 @@ function hasPrefix(key: unknown, prefixes: readonly string[]): boolean {
 
 export function isSensitiveRedisKey(key: unknown): boolean {
   return hasPrefix(key, SENSITIVE_KEY_PREFIXES);
+}
+
+export function isAdminRedisKey(key: unknown): boolean {
+  return typeof key === 'string' && ADMIN_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+export function isIncrByAllowedKey(key: unknown): boolean {
+  return hasPrefix(key, INCRBY_ALLOWED_PREFIXES);
 }
 
 export function isIncrAllowedKey(key: unknown): boolean {
