@@ -33,13 +33,16 @@ import {
   RPC_SETTLED_TTL_SECONDS,
   type RpcReplayGuard,
 } from '@packages/helpers/rpc-replay.helper';
-import { rpcCallerCheck } from '@packages/helpers/rpc-caller.policy';
+import { assertRpcCallerLimits, rpcCallerCheck } from '@packages/helpers/rpc-caller.policy';
 import { rmqServer } from '@packages/helpers/rmq-exchange';
 
 async function bootstrap() {
   // third-service verifies the user identity gateway/tutor seal on RPC: the secret is required.
   // F-27: one key per service pair (RPC_KEY_*), each at least 32 chars; refuse weak or missing keys at boot.
   const rpcKeys = assertRpcKeys('third');
+  // L1: per-peer limits only hold when every peer has its own key. Production refuses a shared key.
+  const sharedKeyWarning = assertRpcCallerLimits();
+  if (sharedKeyWarning) Logger.warn(sharedKeyWarning, 'Bootstrap');
   // Broker settings come from RABBITMQ_USER/PASSWORD/PORT/HOST/VHOST in .env (RABBITMQ_URL only as fallback).
   const rabbitMq = resolveRabbitMqConnection();
   if (!rabbitMq) {
