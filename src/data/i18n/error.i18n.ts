@@ -156,6 +156,10 @@ export const ERROR_TRANSLATIONS = {
 
   // Exercise
   EXERCISE_NOT_FOUND: { vi: 'Không tìm thấy bài tập', en: 'Exercise not found' },
+  EXERCISE_SUBMISSION_LOCKED: {
+    vi: 'Bài đang chấm hoặc đã chấm — không thể xoá tệp',
+    en: 'The exercise is being graded or already graded — the file cannot be deleted',
+  },
   EXERCISE_NOT_GRADING: {
     vi: 'Chỉ xoá được bài làm khi gia sư đang chấm bài',
     en: 'Submitted files can only be deleted while the tutor is grading',

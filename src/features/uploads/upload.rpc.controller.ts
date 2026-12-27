@@ -64,14 +64,14 @@ export class UploadRpcController {
 
   @MessagePattern('upload.upload')
   async upload(
-    @Payload() payload: { file: UploadRpcFile; userId: string; role: string },
+    @Payload() payload: { file: UploadRpcFile; userId: string; role: string; purpose?: string },
   ): Promise<UploadResponse> {
     const actor = this.requireActor(payload);
     this.uploadService.assertUploaderRole(actor.role);
     await this.uploadService.consumeUploadQuota(actor.userId, 1);
     return this.uploadService.upload(
       this.reconstruct(payload.file),
-      this.uploadService.folderFor(actor.role),
+      this.uploadService.folderFor(actor.role, payload.purpose),
       actor.userId,
     );
   }
@@ -117,8 +117,8 @@ export class UploadRpcController {
 
   /**
    * ADMIN may delete any object. TUTOR and STUDENT may delete only their own upload
-   * (`deleteOwned`, as over HTTP), a student's submitted file only while the exercise is in
-   * GRADING. Every other role is rejected (fail closed). Replies `{ ok, key }` so the caller never sees an empty reply.
+   * (`deleteOwned`, as over HTTP), a student's submitted file only while it is not being
+   * graded or already graded. Every other role is rejected (fail closed). Replies `{ ok, key }` so the caller never sees an empty reply.
    */
   @MessagePattern('upload.delete')
   async del(@Payload() payload: { key: string; userId?: string; role?: string }) {
