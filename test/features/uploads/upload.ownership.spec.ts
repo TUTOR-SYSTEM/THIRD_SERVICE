@@ -173,4 +173,26 @@ describe('Quyền sở hữu, presign và hạn mức của UploadService', () =
       expect(redis.incrByWithWindow).not.toHaveBeenCalled();
     });
   });
+
+  it('thư mục avatars chỉ nhận ảnh', async () => {
+    const service = new UploadService(
+      { send: jest.fn() } as never,
+      {
+        get: (key: string) => (key === 'CLOUDFLARE_R2_PUBLIC_URL' ? 'https://cdn' : undefined),
+      } as never,
+    );
+
+    expect(service.folderFor('STUDENT', 'avatar')).toBe('avatars');
+    await expect(
+      service.upload(
+        {
+          originalname: 'de.pdf',
+          mimetype: 'application/pdf',
+          buffer: Buffer.from('%PDF-1'),
+        } as never,
+        'avatars',
+        'u-1',
+      ),
+    ).rejects.toThrow('Avatar must be an image');
+  });
 });
