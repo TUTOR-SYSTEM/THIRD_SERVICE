@@ -51,16 +51,12 @@ describe('RedisController (HTTP)', () => {
     await expect(controller.ttl({ key: 'admin:cache:1' })).resolves.toBe(42);
   });
 
-  it('set, incr và del thao tác trên khoá thường và báo kết quả', async () => {
+  it('set và del thao tác trên khoá admin: và báo kết quả', async () => {
     redis.set.mockResolvedValue(undefined);
-    redis.incrWithWindow.mockResolvedValue(3);
     redis.del.mockResolvedValue(2);
 
     await controller.set({ key: 'admin:cache:1', value: 'v', ttlSeconds: 60 });
     expect(redis.set).toHaveBeenCalledWith('admin:cache:1', 'v', 60);
-    await expect(controller.incr({ key: 'admin:mail-test:1', windowSeconds: 60 })).resolves.toEqual({
-      count: 3,
-    });
     await expect(controller.del({ keys: ['admin:cache:1', 'admin:cache:2'] })).resolves.toEqual({
       deleted: 2,
     });
@@ -70,22 +66,26 @@ describe('RedisController (HTTP)', () => {
     redis.getdel.mockResolvedValueOnce('v').mockResolvedValueOnce(null);
 
     await expect(controller.getdel({ key: 'admin:cache:1' })).resolves.toBe('v');
-    await expect(controller.getdel({ key: 'admin:cache:1' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(controller.getdel({ key: 'admin:cache:1' })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it.each([
     ['set', () => controller.set({ key: 'session:u1:s1', value: 'v', ttlSeconds: 60 })],
     ['getdel', () => controller.getdel({ key: 'reset-password:jti' })],
-    ['incr', () => controller.incr({ key: 'login-fail:x', windowSeconds: 60 })],
     ['del', () => controller.del({ keys: ['admin:cache:1', 'verify-email-resend-rate:x'] })],
-    [
-      'delByPrefix',
-      () => controller.delByPrefix({ prefix: 'session:3f2504e0-4f89-41d3-9a0c-0305e82c3301:' }),
-    ],
     ['exists', () => controller.exists({ key: 'rpc-replay:sig:x' })],
     ['get', () => controller.get('cache:1')],
     ['set', () => controller.set({ key: 'ADMIN:x', value: 'v', ttlSeconds: 60 })],
   ])('%s từ chối khoá ngoài họ admin: với 403', async (_name, call) => {
     await expect(call()).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  // incr chỉ đếm họ INCR_ALLOWED_PREFIXES và delByPrefix chỉ nhận session:/refresh:, đều ngoài
+  // họ admin:, nên hai route HTTP này luôn lỗi; đã gỡ. Các service vẫn dùng bản RPC.
+  it('không còn route HTTP incr và delByPrefix', () => {
+    expect((controller as unknown as Record<string, unknown>).incr).toBeUndefined();
+    expect((controller as unknown as Record<string, unknown>).delByPrefix).toBeUndefined();
   });
 });

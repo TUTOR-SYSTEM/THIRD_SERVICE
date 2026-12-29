@@ -60,26 +60,51 @@ fi
 [[ -f docker.env ]] || die "Thiếu $PWD/docker.env, tạo file này trên VPS trước."
 docker network inspect tutor-app >/dev/null 2>&1 || die "Chưa có mạng tutor-app, chạy hạ tầng trước."
 
+log "Ghi lại image đang chạy để quay lại nếu bản mới lỗi"
+# Gắn tag cục bộ theo image ID: pull bản mới không ghi đè được tag này.
+ROLLBACK_IMAGE="tutor-third:rollback"
+has_rollback=0
+old_cid=$(compose ps -q "$SERVICE" 2>/dev/null || true)
+if [[ -n "$old_cid" ]] && old_image_id=$(docker inspect --format '{{.Image}}' "$old_cid" 2>/dev/null); then
+  docker tag "$old_image_id" "$ROLLBACK_IMAGE"
+  has_rollback=1
+else
+  echo "Chưa có container $SERVICE đang chạy: lỗi thì không có bản cũ để quay lại."
+fi
+
 log "Kéo image $SERVICE_IMAGE (lỗi quyền thì chạy docker login)"
 compose pull "$SERVICE"
 
 log "Chạy container mới"
 compose up -d --no-build "$SERVICE"
 
+# Khoẻ = GET /health/ready trả 200 (Redis, Postgres và listener RabbitMQ đều sẵn sàng).
+# Image cũ chưa có route này (404) thì quay về cách cũ: GET / trả dưới 500.
+wait_healthy() {
+  local base="http://127.0.0.1:$PORT"
+  local check="fetch('$base/health/ready').then(r => r.status === 404 ? fetch('$base/').then(o => o.status < 500) : r.status === 200).then(ok => process.exit(ok ? 0 : 1), () => process.exit(1))"
+  for _ in $(seq 1 30); do
+    if compose exec -T "$SERVICE" node -e "$check" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
 log "Health check cổng $PORT trong container"
-# Có phản hồi HTTP (khác 5xx) là service đã lắng nghe
-check="fetch('http://127.0.0.1:$PORT/').then(r => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))"
-healthy=0
-for _ in $(seq 1 30); do
-  if compose exec -T "$SERVICE" node -e "$check" >/dev/null 2>&1; then
-    healthy=1
-    break
-  fi
-  sleep 2
-done
-if [[ "$healthy" != 1 ]]; then
+if ! wait_healthy; then
   compose logs --tail 50 "$SERVICE" || true
-  die "Service không trả lời, xem log container ở trên."
+  if [[ "$has_rollback" != 1 ]]; then
+    die "Service không trả lời, xem log container ở trên."
+  fi
+  log "Quay lại image trước đó"
+  SERVICE_IMAGE="$ROLLBACK_IMAGE" compose up -d --no-build "$SERVICE"
+  if wait_healthy; then
+    die "Bản $SERVICE_IMAGE không trả lời (log ở trên); đã quay lại image trước đó và nó đang chạy."
+  fi
+  compose logs --tail 50 "$SERVICE" || true
+  die "Bản $SERVICE_IMAGE không trả lời, và image trước đó cũng không lên lại được. Cần xử lý tay."
 fi
 
 log "Phiên bản đang chạy"

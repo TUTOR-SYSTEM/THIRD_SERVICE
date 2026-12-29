@@ -29,7 +29,9 @@ describe('RedisService.incrByWithWindow', () => {
   });
 
   it.each([0, -1, 1.5])('từ chối amount = %s', async (amount) => {
-    await expect(service.incrByWithWindow('upload-rate:u1:1', amount, 60)).rejects.toThrow(BadRequestException);
+    await expect(service.incrByWithWindow('upload-rate:u1:1', amount, 60)).rejects.toThrow(
+      BadRequestException,
+    );
     expect(client.eval).not.toHaveBeenCalled();
   });
 
@@ -54,13 +56,6 @@ describe('Controller Redis (bổ sung)', () => {
       expect(service.get).not.toHaveBeenCalled();
     },
   );
-
-  it('HTTP delByPrefix trả về số khoá đã xoá', async () => {
-    service.delByPrefix.mockResolvedValue(4);
-    const controller = new RedisController(service as never);
-
-    await expect(controller.delByPrefix({ prefix: 'admin:cache:' })).resolves.toEqual({ deleted: 4 });
-  });
 
   it('RPC delByPrefix trả về số khoá đã xoá', async () => {
     service.delByPrefix.mockResolvedValue(2);
