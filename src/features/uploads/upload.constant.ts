@@ -19,6 +19,10 @@ export const UPLOAD_KEY_PREFIX = `${UPLOAD_DIR}/`;
 /** Bài nộp của học sinh lưu riêng, tách khỏi tài liệu do gia sư/admin tải lên. */
 export const SUBMISSION_KEY_PREFIX = 'submissions/';
 
+/** Profile pictures: images only, readable by every signed-in user. */
+export const AVATAR_DIR = 'avatars';
+export const AVATAR_KEY_PREFIX = `${AVATAR_DIR}/`;
+
 /** Images are decoded and re-encoded to JPEG by sharp, so the stored object is always image/jpeg. */
 export const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
 

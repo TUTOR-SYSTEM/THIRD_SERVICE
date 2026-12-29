@@ -28,6 +28,8 @@ import { ERROR_MESSAGES } from 'src/data/constants';
 import { RedisService } from '../redis/redis.service';
 import { UploadRepository } from './upload.repository';
 import {
+  AVATAR_DIR,
+  AVATAR_KEY_PREFIX,
   BLOCKED_MIMETYPES,
   DOCUMENT_CONTENT_TYPES,
   IMAGE_EXTENSIONS,
@@ -116,14 +118,17 @@ export class UploadService implements OnModuleInit {
 
   private assertValidKey(key: string): void {
     if (typeof key !== 'string') throw new BadRequestException('Invalid file key');
-    const validPrefix = key.startsWith(UPLOAD_KEY_PREFIX) || key.startsWith(SUBMISSION_KEY_PREFIX);
+    const validPrefix = [UPLOAD_KEY_PREFIX, SUBMISSION_KEY_PREFIX, AVATAR_KEY_PREFIX].some((p) =>
+      key.startsWith(p),
+    );
     if (!key || !validPrefix || key.includes('..') || key.includes('\\')) {
       throw new BadRequestException('Invalid file key');
     }
   }
 
   /** Học sinh upload (bài nộp) vào thư mục riêng; ADMIN/TUTOR dùng thư mục tài liệu chung. */
-  folderFor(role: string): string {
+  folderFor(role: string, purpose?: unknown): string {
+    if (purpose === 'avatar') return AVATAR_DIR;
     return role === 'STUDENT' ? 'submissions' : 'uploads';
   }
 
@@ -181,6 +186,9 @@ export class UploadService implements OnModuleInit {
     const documentType = DOCUMENT_CONTENT_TYPES[originalExt];
     if (BLOCKED_MIMETYPES.has(mimetype) || (!isImage && !documentType)) {
       throw new BadRequestException('File type is not allowed');
+    }
+    if (folder === AVATAR_DIR && !isImage) {
+      throw new BadRequestException('Avatar must be an image');
     }
     if (!isImage && !this.matchesDocumentSignature(originalExt, file.buffer)) {
       throw new BadRequestException('File content does not match its extension');
@@ -359,8 +367,8 @@ export class UploadService implements OnModuleInit {
   }
 
   /**
-   * A file that is part of a submission may be removed by the student only while the tutor has the
-   * exercise in GRADING. A file not attached to any exercise (a draft) stays deletable.
+   * A file that is part of a submission may be removed by the student only while nobody has started
+   * grading it (GRADING and GRADED lock it). A file not attached to any exercise stays deletable.
    */
   private async assertSubmissionDeletable(key: string): Promise<void> {
     // Fail closed: without the lookup we cannot tell a draft from submitted work.
@@ -368,8 +376,8 @@ export class UploadService implements OnModuleInit {
       throw new ServiceUnavailableException('Cannot verify the submission status');
     }
     const statuses = await this.uploadRepository.submissionStatuses(key);
-    if (statuses.some((status) => status !== 'GRADING')) {
-      throw new ForbiddenException(ERROR_MESSAGES.EXERCISE_NOT_GRADING);
+    if (statuses.some((status) => status === 'GRADING' || status === 'GRADED')) {
+      throw new ForbiddenException(ERROR_MESSAGES.EXERCISE_SUBMISSION_LOCKED);
     }
   }
 
