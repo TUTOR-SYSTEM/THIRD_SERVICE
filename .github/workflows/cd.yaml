@@ -19,13 +19,19 @@ env:
   IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/tutor-third
 
 jobs:
-  docker:
+  # Chạy lại toàn bộ CI (typecheck, lint, test, build) trên đúng commit sẽ deploy.
+  ci:
     # Chặn chạy tay từ nhánh khác
     if: github.ref == 'refs/heads/develop'
+    uses: ./.github/workflows/ci.yaml
+
+  docker:
+    needs: ci
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Job này cầm DOCKERHUB_TOKEN nên chỉ được đọc repo; gắn git tag ở job git-tag riêng.
     permissions:
-      contents: write # để push git tag version
+      contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -60,7 +66,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
         with:
           ref: ${{ env.DEPLOY_SHA }}
@@ -74,39 +80,28 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "### Version \`$version\` (commit $DEPLOY_SHA)" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         id: buildx
 
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         id: dockerhub_login
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build_push
         with:
           context: .
           push: true
+          # :latest chỉ gắn sau khi deploy chạy được (job tag-latest)
           tags: |
             ${{ env.IMAGE }}:${{ env.APP_VERSION }}
-            ${{ env.IMAGE }}:latest
           build-args: |
             APP_VERSION=${{ env.APP_VERSION }}
             GIT_COMMIT=${{ env.DEPLOY_SHA }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      # Chỉ tạo tag khi image đã push xong
-      - name: Gắn git tag version
-        id: git_tag
-        run: |
-          if git rev-parse -q --verify "refs/tags/v$APP_VERSION" >/dev/null; then
-            echo "Tag v$APP_VERSION đã có."
-          else
-            git tag "v$APP_VERSION" "$DEPLOY_SHA"
-            git push origin "v$APP_VERSION"
-          fi
 
       - name: Báo bước lỗi
         if: failure()
@@ -122,7 +117,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout_deploy_files
         with:
           ref: ${{ env.DEPLOY_SHA }}
@@ -182,3 +177,45 @@ jobs:
           failed=$(jq -r '[to_entries[] | select(.value.outcome == "failure") | .key] | join(", ")' <<<"$STEPS")
           echo "::error title=Deploy thất bại::Job $GITHUB_JOB lỗi ở bước: ${failed:-không xác định}. Commit $DEPLOY_SHA"
           echo "### ❌ Job \`$GITHUB_JOB\` lỗi ở bước: ${failed:-không xác định} (commit $DEPLOY_SHA)" >> "$GITHUB_STEP_SUMMARY"
+
+  # Chỉ gắn khi deploy xong và health check qua, để :latest luôn là bản đang chạy được.
+  tag-latest:
+    needs: [docker, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Gắn tag latest
+        env:
+          APP_VERSION: ${{ needs.docker.outputs.version }}
+        run: docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$APP_VERSION"
+
+  # Gắn khi image đã push xong (như trước). Job duy nhất có quyền ghi repo, và không cầm
+  # token Docker Hub hay khoá SSH.
+  git-tag:
+    needs: docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # để push git tag version
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          fetch-depth: 0
+      - name: Gắn git tag version
+        env:
+          APP_VERSION: ${{ needs.docker.outputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/v$APP_VERSION" >/dev/null; then
+            echo "Tag v$APP_VERSION đã có."
+          else
+            git tag "v$APP_VERSION" "$DEPLOY_SHA"
+            git push origin "v$APP_VERSION"
+          fi

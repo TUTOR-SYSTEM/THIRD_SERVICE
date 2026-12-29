@@ -12,7 +12,8 @@
  *
  * Nội dung kiểm tra (bám sát các điểm thực sự gây lỗi trong repo):
  *   - Nội suy của docker-compose.yml: REDIS_PASSWORD, POSTGRES_DB/USER/PASSWORD, RABBITMQ_USER/PASSWORD
- *   - main.ts: khoá RPC theo cặp RPC_KEY_* (>= 32 ký tự) và các thành phần RabbitMQ
+ *   - main.ts: khoá RPC theo cặp RPC_KEY_* (>= 32 ký tự; production: mỗi cặp một khoá riêng) và
+ *     các thành phần RabbitMQ
  *   - Constructor EmailService: SMTP_HOST, MAIL_FROM, SMTP_USER/SMTP_PASS phải đi theo cặp
  *   - getJwtTokensConfig(): JWT_ACCESS_SECRET (hoặc JWT_SECRET)
  *   - Chỉ trong production: PASSWORD_RESET_URL_BASE phải là URL https công khai
@@ -36,6 +37,10 @@ const REQUIRED = [
   ['POSTGRES_PASSWORD', 'docker-compose.yml dựng DATABASE_URL từ biến này'],
   ['RABBITMQ_USER', 'compose nội suy biến này; broker đăng nhập bằng credential này'],
   ['RABBITMQ_PASSWORD', 'compose nội suy biến này; mật khẩu phải đi kèm RABBITMQ_USER'],
+  [
+    'RABBITMQ_THIRD_PASSWORD',
+    'docker-compose.yml dùng biến này làm RABBITMQ_PASSWORD của tài khoản third_svc',
+  ],
   ['SMTP_HOST', 'EmailService ném lỗi ngay khi khởi tạo nếu thiếu biến này'],
   ['MAIL_FROM', 'EmailService ném lỗi ngay khi khởi tạo nếu thiếu biến này'],
 ];
@@ -226,6 +231,31 @@ function main() {
           error('PASSWORD_RESET_URL_BASE', 'không được trỏ tới localhost trong production');
         }
       }
+    }
+    // L1: production từ chối khởi động khi một peer còn rơi về RPC_ACTOR_SECRET hoặc hai cặp dùng
+    // chung một giá trị (src/packages/helpers/rpc-caller.policy.ts), trừ khi RPC_ALLOW_LEGACY_KEY=true.
+    const PAIR_KEYS = ['RPC_KEY_GATEWAY_THIRD', 'RPC_KEY_TUTOR_THIRD', 'RPC_KEY_THIRD_USER'];
+    const legacyKey = get('RPC_ACTOR_SECRET');
+    const effective = PAIR_KEYS.map((key) => [key, get(key) || legacyKey]).filter(([, v]) => v);
+    const shared = effective
+      .filter(
+        ([key, value]) =>
+          (legacyKey && value === legacyKey) ||
+          effective.some(([other, otherValue]) => other !== key && otherValue === value),
+      )
+      .map(([key]) => key);
+    if (shared.length > 0) {
+      const message =
+        'chưa có khoá riêng (đang dùng RPC_ACTOR_SECRET hoặc trùng giá trị với cặp khác); ' +
+        'main.ts từ chối khởi động trong production';
+      if (get('RPC_ALLOW_LEGACY_KEY') === 'true') {
+        warn(shared.join(', '), `${message}, đang được cho qua vì RPC_ALLOW_LEGACY_KEY=true`);
+      } else {
+        error(shared.join(', '), `${message} (đặt RPC_ALLOW_LEGACY_KEY=true chỉ trong lúc chuyển khoá)`);
+      }
+    }
+    for (const key of PAIR_KEYS) {
+      if (!get(key) && !legacyKey) warn(key, 'chưa đặt — service tương ứng không gọi được third');
     }
     // Giá trị mẫu trong .env.example không được lọt vào boot production.
     const placeholderKeys = [
