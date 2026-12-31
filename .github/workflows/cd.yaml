@@ -39,11 +39,11 @@ jobs:
         id: config
         env:
           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ vars.DOCKERHUB_TOKEN }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           VPS_HOST: ${{ vars.VPS_HOST }}
           VPS_USER: ${{ vars.VPS_USER }}
-          DEPLOY_KEY_B64: ${{ vars.DEPLOY_KEY_B64 }}
-          VPS_KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }}
+          DEPLOY_KEY_B64: ${{ secrets.DEPLOY_KEY_B64 }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           # Chỉ in tên biến, không bao giờ in giá trị
           missing=0
@@ -60,7 +60,7 @@ jobs:
             done
           }
           check variable DOCKERHUB_USERNAME VPS_HOST VPS_USER
-          check variable DOCKERHUB_TOKEN DEPLOY_KEY_B64 VPS_KNOWN_HOSTS
+          check secret DOCKERHUB_TOKEN DEPLOY_KEY_B64 VPS_KNOWN_HOSTS
           if [ "$missing" -gt 0 ]; then
             echo "::error::Thiếu $missing biến cấu hình, dừng trước khi build."
             exit 1
@@ -87,7 +87,7 @@ jobs:
         id: dockerhub_login
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ vars.DOCKERHUB_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build_push
@@ -125,8 +125,8 @@ jobs:
       - name: Cấu hình SSH
         id: ssh_setup
         env:
-          DEPLOY_KEY_B64: ${{ vars.DEPLOY_KEY_B64 }}
-          KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }}
+          DEPLOY_KEY_B64: ${{ secrets.DEPLOY_KEY_B64 }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh
           echo "$DEPLOY_KEY_B64" | base64 -d > ~/.ssh/deploy_key
@@ -190,7 +190,7 @@ jobs:
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ vars.DOCKERHUB_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Gắn tag latest
         env:
           APP_VERSION: ${{ needs.docker.outputs.version }}
