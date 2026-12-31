@@ -173,9 +173,9 @@ function main() {
 
   // ── Kiểm tra định dạng/giá trị ───────────────────────────────────────────
   // F-27: third verifies the keys of its three pairs; RPC_ACTOR_SECRET is only the rollout fallback.
-  const RPC_KEYS = ['RPC_KEY_GATEWAY_THIRD', 'RPC_KEY_TUTOR_THIRD', 'RPC_KEY_THIRD_USER', 'RPC_ACTOR_SECRET'];
+  const RPC_KEYS = ['RPC_KEY_THIRD_GATEWAY', 'RPC_KEY_THIRD_TUTOR', 'RPC_KEY_THIRD_USER', 'RPC_ACTOR_SECRET'];
   if (!RPC_KEYS.some((key) => get(key))) {
-    error('RPC_KEY_GATEWAY_THIRD', 'cần ít nhất một khoá RPC (main.ts từ chối khởi động nếu thiếu)');
+    error('RPC_KEY_THIRD_GATEWAY', 'cần ít nhất một khoá RPC (main.ts từ chối khởi động nếu thiếu)');
   }
   for (const key of RPC_KEYS) {
     const value = get(key);
@@ -234,7 +234,7 @@ function main() {
     }
     // L1: production từ chối khởi động khi một peer còn rơi về RPC_ACTOR_SECRET hoặc hai cặp dùng
     // chung một giá trị (src/packages/helpers/rpc-caller.policy.ts), trừ khi RPC_ALLOW_LEGACY_KEY=true.
-    const PAIR_KEYS = ['RPC_KEY_GATEWAY_THIRD', 'RPC_KEY_TUTOR_THIRD', 'RPC_KEY_THIRD_USER'];
+    const PAIR_KEYS = ['RPC_KEY_THIRD_GATEWAY', 'RPC_KEY_THIRD_TUTOR', 'RPC_KEY_THIRD_USER'];
     const legacyKey = get('RPC_ACTOR_SECRET');
     const effective = PAIR_KEYS.map((key) => [key, get(key) || legacyKey]).filter(([, v]) => v);
     const shared = effective
@@ -262,8 +262,8 @@ function main() {
       ...REQUIRED.map(([key]) => key),
       'JWT_ACCESS_SECRET',
       'JWT_SECRET',
-      'RPC_KEY_GATEWAY_THIRD',
-      'RPC_KEY_TUTOR_THIRD',
+      'RPC_KEY_THIRD_GATEWAY',
+      'RPC_KEY_THIRD_TUTOR',
       'RPC_KEY_THIRD_USER',
       'PASSWORD_RESET_URL_BASE',
     ];
