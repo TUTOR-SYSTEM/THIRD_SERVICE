@@ -12,8 +12,8 @@ const LEGACY = 'l'.repeat(MIN_RPC_KEY_LENGTH);
 describe('Khoá RPC theo từng cặp dịch vụ (báo cáo F-27)', () => {
   it('dùng khoá của cặp cho đối tác, khoá cũ chỉ để dự phòng', () => {
     const env = {
-      RPC_KEY_GATEWAY_THIRD: KEY_A,
-      RPC_KEY_TUTOR_THIRD: KEY_B,
+      RPC_KEY_THIRD_GATEWAY: KEY_A,
+      RPC_KEY_THIRD_TUTOR: KEY_B,
       RPC_ACTOR_SECRET: LEGACY,
     };
     expect(rpcSecretFor('third', 'gateway', env)).toBe(KEY_A);
@@ -27,8 +27,8 @@ describe('Khoá RPC theo từng cặp dịch vụ (báo cáo F-27)', () => {
 
   it('đưa cho bên phản hồi mọi khoá nó giữ, không gồm khoá của cặp khác', () => {
     const env = {
-      RPC_KEY_GATEWAY_THIRD: KEY_A,
-      RPC_KEY_TUTOR_THIRD: KEY_B,
+      RPC_KEY_THIRD_GATEWAY: KEY_A,
+      RPC_KEY_THIRD_TUTOR: KEY_B,
       RPC_KEY_GATEWAY_USER: 'u'.repeat(MIN_RPC_KEY_LENGTH),
     };
     expect(rpcSecretsFor('third', env)).toEqual([KEY_A, KEY_B]);
@@ -36,12 +36,12 @@ describe('Khoá RPC theo từng cặp dịch vụ (báo cáo F-27)', () => {
 
   it('kiểm tra lúc khởi động từ chối khoá bị thiếu hoặc quá ngắn', () => {
     expect(() => assertRpcKeys('third', {})).toThrow('must be set');
-    expect(() => assertRpcKeys('third', { RPC_KEY_GATEWAY_THIRD: 'short' })).toThrow(
+    expect(() => assertRpcKeys('third', { RPC_KEY_THIRD_GATEWAY: 'short' })).toThrow(
       `at least ${MIN_RPC_KEY_LENGTH} characters`,
     );
   });
 
   it('kiểm tra lúc khởi động chấp nhận bộ khoá cặp hợp lệ', () => {
-    expect(assertRpcKeys('third', { RPC_KEY_GATEWAY_THIRD: `  ${KEY_A}  ` })).toEqual([KEY_A]);
+    expect(assertRpcKeys('third', { RPC_KEY_THIRD_GATEWAY: `  ${KEY_A}  ` })).toEqual([KEY_A]);
   });
 });
