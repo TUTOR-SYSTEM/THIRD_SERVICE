@@ -14,7 +14,7 @@ cd ../third
 # 2. Copy env and edit secrets (.env for local dev, docker.env for compose)
 cp .env.example .env
 cp .env.example docker.env
-# Required: JWT_ACCESS_SECRET, RPC_KEY_GATEWAY_THIRD / RPC_KEY_TUTOR_THIRD / RPC_KEY_THIRD_USER (>=32 chars), SMTP_*, MAIL_FROM, R2_*
+# Required: JWT_ACCESS_SECRET, RPC_KEY_THIRD_GATEWAY / RPC_KEY_THIRD_TUTOR / RPC_KEY_THIRD_USER (>=32 chars), SMTP_*, MAIL_FROM, R2_*
 bun run env:check          # fails fast on missing/weak variables (default: docker.env)
 
 # 3. Install dependencies
@@ -221,7 +221,7 @@ See `.env.example` for all options. Key variables:
 | `JWT_ACCESS_EXPIRES_SECONDS` / `JWT_REFRESH_EXPIRES_SECONDS` | TTL metadata (third does not sign tokens) |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_URL` | Redis connection |
 | `RABBITMQ_URL` or `RABBITMQ_HOST/PORT/USER/PASSWORD/VHOST/TLS` | Broker; `RABBITMQ_USER=third_svc`, `RABBITMQ_PASSWORD` is this service's own credential (not the broker admin) |
-| `RPC_KEY_GATEWAY_THIRD` / `RPC_KEY_TUTOR_THIRD` / `RPC_KEY_THIRD_USER` | Per-pair HMAC keys for RPC seal/signature (≥32 chars, distinct, same value in the peer service) |
+| `RPC_KEY_THIRD_GATEWAY` / `RPC_KEY_THIRD_TUTOR` / `RPC_KEY_THIRD_USER` | Per-pair HMAC keys for RPC seal/signature (≥32 chars, distinct, same value in the peer service) |
 | `RPC_ACTOR_SECRET` | Legacy key shared by all services, used only for a pair whose key is unset. Production refuses to boot while any peer still uses it (or two pairs share a value) unless `RPC_ALLOW_LEGACY_KEY=true` |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_REQUIRE_TLS` | SMTP transport (STARTTLS required unless explicitly disabled) |
 | `MAIL_FROM` | Sender address |

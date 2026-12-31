@@ -2,8 +2,8 @@ import { assertRpcCallerLimits, peersWithSharedRpcKey } from '@packages/helpers/
 
 const KEY = (c: string) => c.repeat(32);
 const PAIR_KEYS = {
-  RPC_KEY_GATEWAY_THIRD: KEY('g'),
-  RPC_KEY_TUTOR_THIRD: KEY('t'),
+  RPC_KEY_THIRD_GATEWAY: KEY('g'),
+  RPC_KEY_THIRD_TUTOR: KEY('t'),
   RPC_KEY_THIRD_USER: KEY('u'),
 };
 
@@ -26,15 +26,15 @@ describe('peersWithSharedRpcKey (L1)', () => {
 
   it('một cặp còn rơi về khoá cũ thì cặp đó bị liệt kê', () => {
     const env = {
-      RPC_KEY_GATEWAY_THIRD: KEY('g'),
-      RPC_KEY_TUTOR_THIRD: KEY('t'),
+      RPC_KEY_THIRD_GATEWAY: KEY('g'),
+      RPC_KEY_THIRD_TUTOR: KEY('t'),
       RPC_ACTOR_SECRET: KEY('l'),
     };
     expect(peersWithSharedRpcKey(env)).toEqual(['user']);
   });
 
   it('hai cặp đặt cùng một giá trị thì cả hai bị liệt kê', () => {
-    const env = { ...PAIR_KEYS, RPC_KEY_TUTOR_THIRD: KEY('g') };
+    const env = { ...PAIR_KEYS, RPC_KEY_THIRD_TUTOR: KEY('g') };
     expect(peersWithSharedRpcKey(env).sort()).toEqual(['gateway', 'tutor']);
   });
 });

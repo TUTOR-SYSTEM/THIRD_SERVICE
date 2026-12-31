@@ -7,9 +7,9 @@ import { RpcIdentityInterceptor } from '@packages/interceptor/rpc-identity.inter
 import { RpcSignatureInterceptor } from '@packages/interceptor/rpc-signature.interceptor';
 
 const env = {
-  RPC_KEY_GATEWAY_THIRD: 'g'.repeat(32),
+  RPC_KEY_THIRD_GATEWAY: 'g'.repeat(32),
   RPC_KEY_THIRD_USER: 'u'.repeat(32),
-  RPC_KEY_TUTOR_THIRD: 't'.repeat(32),
+  RPC_KEY_THIRD_TUTOR: 't'.repeat(32),
   RPC_ACTOR_SECRET: 'l'.repeat(32),
 };
 const keys = rpcPeerKeys('third', env);
@@ -40,21 +40,21 @@ describe('giới hạn khoá RPC theo service gửi (L1)', () => {
   });
 
   it('chỉ lấy khoá của peer được nêu', () => {
-    expect(rpcSecretsOfPeers('third', ['gateway'], env)).toEqual([env.RPC_KEY_GATEWAY_THIRD]);
+    expect(rpcSecretsOfPeers('third', ['gateway'], env)).toEqual([env.RPC_KEY_THIRD_GATEWAY]);
   });
 
   it.each([
-    ['gateway', env.RPC_KEY_GATEWAY_THIRD, 'upload.delete', 'ADMIN'],
-    ['tutor', env.RPC_KEY_TUTOR_THIRD, 'notification.create', 'SYSTEM'],
+    ['gateway', env.RPC_KEY_THIRD_GATEWAY, 'upload.delete', 'ADMIN'],
+    ['tutor', env.RPC_KEY_THIRD_TUTOR, 'notification.create', 'SYSTEM'],
     ['user', env.RPC_KEY_THIRD_USER, 'notification.create', 'SYSTEM'],
   ])('%s được gọi %s với role %s', async (_peer, secret, pattern, role) => {
     await expect(lastValueFrom(sealed(secret, pattern, role)())).resolves.toBe('ok');
   });
 
   it.each([
-    ['gateway', env.RPC_KEY_GATEWAY_THIRD, 'notification.create', 'SYSTEM'],
-    ['tutor', env.RPC_KEY_TUTOR_THIRD, 'notification.create', 'ADMIN'],
-    ['tutor', env.RPC_KEY_TUTOR_THIRD, 'upload.delete', 'SYSTEM'],
+    ['gateway', env.RPC_KEY_THIRD_GATEWAY, 'notification.create', 'SYSTEM'],
+    ['tutor', env.RPC_KEY_THIRD_TUTOR, 'notification.create', 'ADMIN'],
+    ['tutor', env.RPC_KEY_THIRD_TUTOR, 'upload.delete', 'SYSTEM'],
     ['user', env.RPC_KEY_THIRD_USER, 'notification.create', 'ADMIN'],
     ['user', env.RPC_KEY_THIRD_USER, 'notification.delete', 'SYSTEM'],
   ])('%s bị từ chối %s với role %s', (_peer, secret, pattern, role) => {
@@ -62,7 +62,7 @@ describe('giới hạn khoá RPC theo service gửi (L1)', () => {
   });
 
   it('khoá tutor không ký được email.*', () => {
-    const data = signRpcMessage({ to: 'a@b.vn' }, 'email.test', env.RPC_KEY_TUTOR_THIRD);
+    const data = signRpcMessage({ to: 'a@b.vn' }, 'email.test', env.RPC_KEY_THIRD_TUTOR);
     expect(() =>
       new RpcSignatureInterceptor(secrets, undefined, check).intercept(ctx('email.test', data), {
         handle: () => of('sent'),

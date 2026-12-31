@@ -23,17 +23,6 @@
             "statusMessage": "Hỏi trước khi git push / xoá..."
           }
         ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/jev-router/scripts/hook.mjs\" pre",
-            "timeout": 12,
-            "statusMessage": "Jev: routing subagent..."
-          }
-        ]
       }
     ],
     "PostToolUse": [
@@ -45,39 +34,6 @@
             "command": "cd \"$CLAUDE_PROJECT_DIR\" && bun .claude/hooks/format-ts.mjs",
             "timeout": 30,
             "statusMessage": "Formatting with prettier + eslint..."
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && bun .claude/hooks/review-skills.mjs",
-            "timeout": 15,
-            "statusMessage": "Checking if skills/rules need updating..."
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/jev-router/scripts/stop-report.mjs\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/jev-router/scripts/hook.mjs\" prompt",
-            "timeout": 12,
-            "statusMessage": "Jev: routing prompt..."
           }
         ]
       }

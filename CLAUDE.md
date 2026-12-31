@@ -236,8 +236,5 @@ eslint `--fix` after Write|Edit). Do not duplicate them here.
 
 Project-specific, in `.claude/settings.json` (scripts in `.claude/hooks/`):
 
-- **Stop** → `review-skills.mjs` runs after each task that changed `src/`, and asks Claude to
-  review/update `.claude/rules/**`, `.claude/skills/**`, `.claude/agents/**`, and memory
-  (`MEMORY.md` + memory files) so they stay in sync with new or changed patterns/facts. Fires
-  once per distinct `src/` change state; the last-reviewed state is cached in
-  `.claude/.cache/skill-review-state` (gitignored).
+- `review-skills.mjs` (nhắc đồng bộ rules/skills/agents/memory sau khi sửa `src/`) đã gỡ khỏi Stop hook;
+  file script vẫn còn, muốn bật lại thì đăng ký lại dưới `hooks.Stop`.
