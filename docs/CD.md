@@ -19,9 +19,9 @@
 |---|---|---|
 | Variable | `DOCKERHUB_USERNAME` | Tên tài khoản Docker Hub |
 | Secret | `DOCKERHUB_TOKEN` | Access token, quyền Read & Write |
-| Secret | `VPS_HOST`, `VPS_USER` | Địa chỉ và user deploy |
-| Secret | `VPS_PORT` | Cổng SSH, không khai thì dùng 22 |
-| Secret | `VPS_SSH_KEY` | Private key SSH của user deploy |
+| Variable | `VPS_HOST`, `VPS_USER` | Địa chỉ và user deploy |
+| Variable | `VPS_PORT` | Cổng SSH, không khai thì dùng 22 |
+| Secret | `DEPLOY_KEY_B64` | Private key SSH của user deploy, mã hoá base64 |
 | Secret | `VPS_KNOWN_HOSTS` | Kết quả `ssh-keyscan -p <cổng> <host>` |
 
 ### Bảo vệ nhánh `develop` (Settings → Branches)
